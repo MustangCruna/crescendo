@@ -1,0 +1,19 @@
+{
+  "genres": ["AU", "보고서", "일상", "메신저", "테스트"],
+  "tags": ["커플", "단체", "짧음", "장편", "표", "계절", "시리즈"],
+  "items": [
+    {
+      "id": "daily-timeline",
+      "no": 1,
+      "title": "하루 타임라인",
+      "genre": "일상",
+      "tags": ["커플", "짧음"],
+      "desc": "아침 7시부터 밤 11시까지 한 시간에 한 줄.",
+      "made": "2026-11-27",
+      "fixed": "2026-11-27",
+      "routes": [
+        ["평범한 화요일", "https://mustangcruna.github.io/crescendo/?route=크레센도&log=여기에-기록-id"]
+      ]
+    }
+  ]
+}
