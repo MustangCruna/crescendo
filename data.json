@@ -2207,6 +2207,69 @@
       "yt": "https://youtu.be/gsTFLsjlSNY?si=tPl9PqX8cPZEHdNW",
       "cover": [],
       "gallery": []
+    },
+    {
+      "id": "d8a4d35b-3a2e-408e-9864-9a577f103055",
+      "added": 1795874133813,
+      "turns": [
+        {
+          "user": "",
+          "showUser": false,
+          "reply": "",
+          "images": [],
+          "alts": []
+        }
+      ],
+      "title": "겨울 장사(잠입용) OOC",
+      "route": "크레센도",
+      "voyage": "가벼운 염장기록",
+      "yt": "https://youtu.be/82YTiYcp0xc?si=swCW8CXK9YAST8EP",
+      "cover": [],
+      "gallery": [],
+      "photos": [
+        {
+          "src": "img/ooc/20261128-1db66f/01.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261128-1db66f/02.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261128-1db66f/03.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261128-1db66f/04.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261128-1db66f/05.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261128-1db66f/06.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261128-1db66f/07.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261128-1db66f/08.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261128-1db66f/09.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261128-1db66f/10.webp",
+          "cap": ""
+        }
+      ],
+      "layout": "scroll",
+      "psum": "겨울장사 OOC"
     }
   ],
   "routes": {
