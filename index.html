@@ -488,6 +488,7 @@
         <button class="btn ghost" id="backBtn" type="button">← 항해일지 목록</button>
         <div class="acts">
           <button class="btn" id="linkBtn" type="button">링크 복사</button>
+          <button class="btn" id="bindBtn" type="button" title="이 일지를 제본소에서 트위터용 책 그림으로 엮어요">제본하기</button>
         </div>
         <div class="acts" id="readerActs" hidden>
           <button class="btn" id="postBtn" type="button">게시글로</button>
@@ -3368,6 +3369,12 @@
     if (id && store.entries.some(e => e.id === id)){ renderFilters(); renderHero(); openReader(id); }
     else showList();
   }
+  // 제본소: 지금 보고 있는 일지(비밀 일지 포함)를 넘겨주고 bindery.html 을 새 탭으로 연다
+  $('bindBtn').addEventListener('click', () => {
+    const e = store.entries.find(x => x.id === currentId); if (!e) return;
+    try{ localStorage.setItem('jebon-handoff', JSON.stringify({ at:Date.now(), entry:e })); }catch(err){}
+    window.open('bindery.html?log=' + encodeURIComponent(e.id), '_blank');
+  });
   $('linkBtn').addEventListener('click', async () => {
     const q = new URLSearchParams();
     const e = store.entries.find(x => x.id === currentId);

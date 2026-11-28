@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>제본소</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Hahmlet:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Song+Myung&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+/* 제본소 — crescendo 항해일지를 책 지면으로 엮어 트위터용 그림으로 찍어 낸다.
+   깃허브(crescendo 저장소)에 bindery.html 로 올리면 같은 자리의 data.json 을 알아서 읽고,
+   서식기의 '제본하기' 버튼으로 넘어온 일지(비밀 일지 포함)를 바로 연다. claude.ai 안에서도 그대로 돈다. */
+:root{color-scheme:light dark;--bg:light-dark(#ecebe7,#16171c);--panel:light-dark(#f7f6f3,#1e2026);--ink:light-dark(#1f2230,#e8e6e1);--sub:light-dark(#6b6d78,#9a9ca8);--line:light-dark(#d6d4ce,#33353e);--acc:light-dark(#2f4a8a,#93abe6);--accInk:light-dark(#fff,#111)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Gowun Dodum","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{padding:22px max(4vw,16px) 6px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font:700 36px/1.05 "Gowun Batang",serif;margin:0}
+header p{margin:0;color:var(--sub)}
+main{display:grid;grid-template-columns:380px minmax(0,1fr);gap:20px;padding:14px max(4vw,16px) 40px;align-items:start}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 16px 16px}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:12px 0 10px}
+fieldset:first-child{border-top:0}
+legend{font:700 16px "Gowun Batang",serif;padding:0;margin-bottom:6px}
+label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 0}
+.chk{display:flex;align-items:center;gap:8px;color:var(--ink);margin:6px 0;font-size:15px;cursor:pointer}
+.chk input{width:18px;height:18px;margin:0;accent-color:var(--acc);flex:none}
+textarea,input[type=text],input[type=number],select{width:100%;font:16px/1.5 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+textarea{min-height:200px;resize:vertical;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+input[type=color]{width:44px;height:36px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;flex:none}
+input[type=file]{font-size:13px;max-width:100%}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg label{flex:1;margin:0;text-align:center;cursor:pointer;color:var(--ink);font-size:14px;position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;padding:9px 4px}
+.seg input:checked+span{background:var(--acc);color:var(--accInk)}
+.seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:-3px}
+button{font:15px inherit;font-family:inherit;min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.main{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.val{float:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.colors{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.colors label{margin:0;font-size:12px;text-align:center}
+.colors input{display:block;margin:3px auto 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.chip button{min-height:36px;border:0;border-radius:0;padding:0 10px;font-size:13px;display:flex;align-items:center;gap:6px}
+.chip canvas{width:18px;height:18px;display:block;flex:none}
+.hint{font-size:13px;color:var(--sub);margin:4px 0 0}
+.sub[hidden]{display:none}
+#stage{min-height:60vh}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0 12px}
+#sum{font:700 20px/1.3 "Gowun Batang",serif;flex:1 1 260px}
+#msg{font-size:14px;color:var(--sub);min-height:1.4em;margin:0 0 8px}
+.grp{margin:0 0 28px}
+.grp h2{font:700 17px "Gowun Batang",serif;margin:0 0 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grp h2 small{font:14px inherit;color:var(--sub);font-family:inherit}
+.pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.pages figure{margin:0}
+.pages canvas{width:100%;height:auto;display:block;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 22px -10px rgba(0,0,0,.35);cursor:pointer;transition:transform .2s}
+.pages canvas:hover{transform:translateY(-3px)}
+.pages figcaption{font-size:12px;color:var(--sub);text-align:center;margin-top:5px}
+@media(prefers-reduced-motion:reduce){.pages canvas{transition:none}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#stage{order:-1;min-height:0}.pages{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}
+</style>
+</head>
+<body>
+<header><h1>제본소</h1><p>항해일지를 책 지면으로 엮어 트위터용 그림으로 찍어 내요. 한 묶음은 20장 안쪽, 이름표 없이.</p></header>
+<main>
+<aside>
+  <fieldset>
+    <legend>원고</legend>
+    <div class="seg" role="radiogroup" aria-label="원고 가져오기">
+      <label><input type="radio" name="srcMode" value="file" checked><span>항해일지</span></label>
+      <label><input type="radio" name="srcMode" value="paste"><span>붙여넣기</span></label>
+    </div>
+    <div id="fileBox" class="sub">
+      <label for="entry">엮을 일지</label>
+      <select id="entry"><option value="">항해일지 파일을 골라 주세요</option></select>
+      <label for="json">다른 파일 열기 (data.json 또는 비밀 파일)</label>
+      <input type="file" id="json" accept=".json,application/json">
+      <label class="chk"><input type="checkbox" id="withUser" checked>희영 턴 넣기 (서식기에서 '보이기'로 둔 것만)</label>
+    </div>
+    <div id="pasteBox" class="sub" hidden>
+      <label for="src">crescendo 서식 그대로 붙여 넣으면 돼요</label>
+      <textarea id="src" spellcheck="false"></textarea>
+      <p class="hint">*별표 줄*은 지문, 나머지는 대사, 맨 아래 --- 밑은 기록. 그림 자리는 [삽화: 설명] 한 줄.</p>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>책</legend>
+    <label for="title">제목 (비우면 일지 제목이나 기록 줄의 요약)</label>
+    <input type="text" id="title" placeholder="예: 딱 맞춰왔어">
+    <label class="chk"><input type="checkbox" id="cover" checked>표지 넣기</label>
+    <label>판</label>
+    <div class="seg" role="radiogroup" aria-label="판">
+      <label><input type="radio" name="layout" value="h" checked><span>가로 책</span></label>
+      <label><input type="radio" name="layout" value="v"><span>세로쓰기</span></label>
+      <label><input type="radio" name="layout" value="pic"><span>그림일기</span></label>
+    </div>
+    <div id="picBox" class="sub" hidden>
+      <label for="pic">첫 장 위에 올릴 그림</label>
+      <input type="file" id="pic" accept="image/*">
+    </div>
+    <div class="row">
+      <div><label for="ratio">크기</label>
+        <select id="ratio"><option value="1.5" selected>2:3 (책 비율)</option><option value="1.3333">3:4</option><option value="1.25">4:5</option><option value="1">1:1</option></select></div>
+      <div><label for="max">한 묶음 최대</label><input type="number" id="max" min="4" max="40" value="20"></div>
+    </div>
+    <label for="outW">받을 때 크기 (폭)</label>
+    <select id="outW"><option value="1800" selected>1800px (선명하게, 추천)</option><option value="1440">1440px</option><option value="1080">1080px (가볍게)</option></select>
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="ills" checked>삽화 넣기</label>
+    <div class="seg" role="radiogroup" aria-label="삽화 배치">
+      <label><input type="radio" name="illMode" value="plate" checked><span>전면 쪽</span></label>
+      <label><input type="radio" name="illMode" value="spread"><span>펼친면 왼쪽</span></label>
+    </div>
+    <label for="illFiles">삽화 그림 올리기 (여러 장, 순서대로)</label>
+    <input type="file" id="illFiles" accept="image/*" multiple>
+    <p class="hint">항해일지는 턴마다 붙인 삽화를 알아서 넣어요. 펼친면 왼쪽은 삽화 쪽과 다음 쪽을 한 장에 담아요.</p>
+  </fieldset>
+  <fieldset>
+    <legend>글자</legend>
+    <label for="font">글꼴</label>
+    <select id="font"></select>
+    <label for="fontFile">내 글꼴 올리기 (.ttf .otf .woff)</label>
+    <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2">
+    <label for="fs">글자 크기 <span class="val" id="fsV"></span></label><input type="range" id="fs" min="26" max="60" step="1" value="36">
+    <label for="lh">행간 <span class="val" id="lhV"></span></label><input type="range" id="lh" min="1.3" max="2.3" step="0.05" value="1.75">
+    <label for="tr">자간 <span class="val" id="trV"></span></label><input type="range" id="tr" min="-0.08" max="0.15" step="0.01" value="0">
+    <label for="pg">문단 사이 <span class="val" id="pgV"></span></label><input type="range" id="pg" min="0" max="1.2" step="0.05" value="0.3">
+    <label for="mg">여백 <span class="val" id="mgV"></span></label><input type="range" id="mg" min="50" max="170" step="2" value="104">
+    <label class="chk"><input type="checkbox" id="indent" checked>첫 줄 들여쓰기</label>
+    <label class="chk"><input type="checkbox" id="justify" checked>양쪽 정렬 (띄어쓰기 고르게)</label>
+    <label class="chk"><input type="checkbox" id="quotes" checked>대사에 따옴표 붙이기</label>
+    <label class="chk"><input type="checkbox" id="marks" checked>여백에 표시 (재훈 검정 · 희영 금색)</label>
+    <label for="markShape">표시 모양</label>
+    <select id="markShape"><option value="star">별</option><option value="ring">고리</option><option value="moon">초승달</option><option value="drop">물방울</option><option value="petal">꽃잎</option></select>
+    <label class="chk"><input type="checkbox" id="pageno" checked>쪽 번호</label>
+    <label class="chk"><input type="checkbox" id="head">위쪽에 작은 제목</label>
+    <label class="chk"><input type="checkbox" id="notes" checked>끝에 기록 줄 붙이기</label>
+  </fieldset>
+  <fieldset>
+    <legend>바탕</legend>
+    <div class="seg" role="radiogroup" aria-label="바탕">
+      <label><input type="radio" name="theme" value="paper" checked><span>종이</span></label>
+      <label><input type="radio" name="theme" value="night"><span>밤</span></label>
+      <label><input type="radio" name="theme" value="dye"><span>물들기</span></label>
+    </div>
+    <div class="colors" style="margin-top:10px">
+      <label>바탕<input type="color" id="cA"></label>
+      <label id="cBl">끝 바탕<input type="color" id="cB"></label>
+      <label>지문<input type="color" id="cInk"></label>
+      <label>재훈 대사<input type="color" id="cSay"></label>
+      <label>희영 말<input type="color" id="cSay2"></label>
+      <label>흐린 글<input type="color" id="cAside"></label>
+    </div>
+    <p class="hint" id="cWarn" role="status"></p>
+    <p class="hint">물들기는 첫 장 바탕에서 끝 장 바탕까지, 쪽과 쪽이 끊기지 않게 책 전체가 천천히 물들어요.</p>
+    <div class="row" style="margin-top:8px"><input type="text" id="palName" placeholder="프리셋 이름 (예: 크레센도)"><button id="palSave" style="flex:none">저장</button></div>
+    <div class="chips" id="pals"></div>
+    <label for="bg">배경 사진 (선택)</label>
+    <input type="file" id="bg" accept="image/*">
+    <label for="bgA">사진 진하기 <span class="val" id="bgAV"></span></label><input type="range" id="bgA" min="0" max="1" step="0.05" value="0.25">
+    <button id="bgClear" style="margin-top:6px">사진 빼기</button>
+  </fieldset>
+</aside>
+<section id="stage">
+  <div class="bar"><div id="sum">엮는 중…</div><button id="shareAll" hidden>사진으로 저장</button><button class="main" id="saveAll">전부 받기 (.zip)</button></div>
+  <p id="msg" role="status"></p>
+  <div id="out"></div>
+</section>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const SAMPLE = `*새벽 한 시를 넘긴 시각, 단말기가 울렸다. 화면에는 맞춤법이 산산조각 난 한 줄이 떠 있었다.*
+
+*◇ ◇ ◇*
+
+*위치 정보는 지부 근처 포장마차 골목이었다. 코트를 대충 걸치고 튀어나간 게 몇 분 만이었는지는 모르겠다.*
+
+희영아. 집에 가자.
+
+*확실한 건, 비닐 천막 아래 플라스틱 의자들 틈에서 날개를 반쯤 접은 채 동그랗게 몸을 말고 있는 녀석을 발견했을 때 심장이 두 번쯤 내려앉았다는 거다.*
+
+---
+
+[2026.11.28 / 서울 / 예시 원고]`;
+
+const BASE_FONTS = [['Gowun Batang','고운바탕'],['Noto Serif KR','본명조'],['Nanum Myeongjo','나눔명조'],['Hahmlet','함렛'],['Song Myung','송명 (세로쓰기 추천)'],['Noto Sans KR','본고딕'],['Gowun Dodum','고운돋움']];
+const THEMES = {
+  paper:{cA:'#f7f2e9',cB:'#f7f2e9',cInk:'#2b2724',cSay:'#2a2c33',cSay2:'#8a5a2b',cAside:'#8a8178'},
+  night:{cA:'#1c1b22',cB:'#1c1b22',cInk:'#ddd7cd',cSay:'#f1ede6',cSay2:'#e2b878',cAside:'#948da0'},
+  dye:{cA:'#f8f1ea',cB:'#eee2f0',cInk:'#2e2a33',cSay:'#2e3a4f',cSay2:'#8c5e28',cAside:'#8d8494'}
+};
+const COLOR_IDS = ['cA','cB','cInk','cSay','cSay2','cAside'];
+// 사랑색 OOC가 나온 방마다 여기에 프리셋을 더한다 (모양: star ring moon drop petal)
+const SEED_PALS = [{ name:'크레센도 · 복숭아숲빛', theme:'dye', markShape:'star', cA:'#f9e8e1', cB:'#eeefe5', cInk:'#4a3f37', cSay:'#2e3a4f', cSay2:'#8c5e28', cAside:'#90735d' }];
+const RANGES = ['fs','lh','tr','pg','mg','bgA'];
+const CHECKS = ['cover','indent','justify','quotes','marks','pageno','head','notes','withUser','ills'];
+const store = { get(k, d){ try{ const v = localStorage.getItem('jebon-' + k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem('jebon-' + k, JSON.stringify(v)); }catch(e){} } };
+
+function addFont(f, n, first){
+  if ([...$('font').options].some(o => o.value === f)) return;
+  const o = document.createElement('option'); o.value = f; o.textContent = n;
+  first ? $('font').prepend(o) : $('font').appendChild(o);
+}
+BASE_FONTS.forEach(([f, n]) => addFont(f, n));
+const radio = n => (document.querySelector(`input[name=${n}]:checked`) || {}).value;
+const setRadio = (n, v) => { const r = document.querySelector(`input[name=${n}][value="${v}"]`); if (r) r.checked = true; };
+
+/* ---------- 상태 ---------- */
+let entries = [], bgImg = null, picImg = null, book = null, DL = null, illUploads = [];
+const illCache = new Map();
+function loadUrl(src){
+  if (!illCache.has(src)) illCache.set(src, new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); setTimeout(() => res(null), 8000); i.src = src; }));
+  return illCache.get(src);
+}
+function S(){
+  const o = { layout:radio('layout'), theme:radio('theme'), srcMode:radio('srcMode'), illMode:radio('illMode') || 'plate', ratio:+$('ratio').value, outW:+$('outW').value || 1800, font:$('font').value, markShape:$('markShape').value, max:Math.max(4, Math.min(40, +$('max').value || 20)), title:$('title').value.trim() };
+  RANGES.forEach(k => o[k] = +$(k).value);
+  CHECKS.forEach(k => o[k] = $(k).checked);
+  COLOR_IDS.forEach(k => o[k] = $(k).value);
+  if (o.theme !== 'dye') o.cB = o.cA;
+  return o;
+}
+function saveSettings(){
+  const o = S(); delete o.srcMode;
+  store.set('settings', o); store.set('src', $('src').value);
+}
+function loadSettings(){
+  const o = store.get('settings', null);
+  $('src').value = store.get('src', SAMPLE) || SAMPLE;
+  applyTheme('paper');
+  if (!o) return;
+  setRadio('layout', o.layout); setRadio('theme', o.theme); if (o.illMode) setRadio('illMode', o.illMode);
+  ['ratio','max','title','outW','markShape'].forEach(k => { if (o[k] != null) $(k).value = o[k]; });
+  if (![...$('ratio').options].some(x => x.value === $('ratio').value)) $('ratio').value = '1.5';
+  if (!$('markShape').value) $('markShape').value = 'star';
+  if (o.font && [...$('font').options].some(f => f.value === o.font)) $('font').value = o.font;
+  RANGES.forEach(k => { if (o[k] != null) $(k).value = o[k]; });
+  CHECKS.forEach(k => { if (o[k] != null) $(k).checked = o[k]; });
+  COLOR_IDS.forEach(k => { if (o[k]) $(k).value = o[k]; });
+}
+function applyTheme(t){ const th = THEMES[t]; COLOR_IDS.forEach(k => $(k).value = th[k]); }
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lum = h => { const v = hex(h).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+const contrast = (a, b) => { const A = lum(a), B = lum(b); return (Math.max(A, B) + .05) / (Math.min(A, B) + .05); };
+function syncUI(){
+  const o = S();
+  $('pasteBox').hidden = o.srcMode !== 'paste'; $('fileBox').hidden = o.srcMode !== 'file';
+  $('picBox').hidden = o.layout !== 'pic';
+  $('cBl').style.display = o.theme === 'dye' ? '' : 'none';
+  $('markShape').disabled = !o.marks;
+  $('fsV').textContent = o.fs + 'px'; $('lhV').textContent = o.lh.toFixed(2); $('trV').textContent = o.tr.toFixed(2) + 'em';
+  $('pgV').textContent = o.pg.toFixed(2) + '줄'; $('mgV').textContent = o.mg + 'px'; $('bgAV').textContent = Math.round(o.bgA * 100) + '%';
+  const weak = [['지문', o.cInk], ['재훈 대사', o.cSay], ['희영 말', o.cSay2]].filter(([, c]) => Math.min(contrast(c, o.cA), contrast(c, o.cB)) < 4.5).map(([n]) => n);
+  $('cWarn').textContent = weak.length ? weak.join(', ') + ' 색이 바탕에 비해 연해서 휴대폰에서 잘 안 읽힐 수 있어요.' : '';
+}
+
+/* ---------- 원고 읽기 (crescendo 서식) ---------- */
+const isStar = s => /^\*[^*]+\*$/.test(s);
+const isDiv = s => /[◇◆◈✦✧＊•○●☆★♡♥❖⁂]/.test(s) && !/[\p{L}\p{N}]/u.test(s) && s.length <= 24;
+const isBr = s => /^\[.*\]$/.test(s.replace(/^[*_~]+\s*(\[[\s\S]*\])\s*[*_~]+$/, '$1'));
+const hasDate = s => /\d{4}[-.\/]\d{1,2}[-.\/]\d{1,2}|\d{4}\s*년/.test(s);
+const ILL_RE = /^\[\s*삽화\s*(?:[:：]\s*([^\]]*?))?\s*\]$/;
+function splitText(text){
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  let cut = -1;
+  for (let i = lines.length - 1; i >= 0; i--) if (/^\s*-{3,}\s*$/.test(lines[i])){ cut = i; break; }
+  if (cut >= 0){
+    const tail = lines.slice(cut + 1).filter(l => l.trim());
+    if (tail.length <= 8 && tail.every(l => l.trim().length <= 140)) return { body:lines.slice(0, cut), meta:lines.slice(cut + 1) };
+  }
+  let i = lines.length;
+  while (i > 0){ const t = lines[i - 1].trim(); if (t === '' || (isBr(t) && !ILL_RE.test(t))) i--; else break; }
+  return { body:lines.slice(0, i), meta:lines.slice(i) };
+}
+function readMeta(lines, m){
+  m = m || { when:'', place:'', summary:'', stats:[] };
+  lines.forEach(l => {
+    const t = l.trim().replace(/^[*_~]+\s*(\[[\s\S]*\])\s*[*_~]+$/, '$1');
+    if (!t) return;
+    if (/^\[.*\]$/.test(t)){
+      const inner = t.slice(1, -1).trim();
+      if (!m.when && hasDate(inner)){ const p = inner.split(/\s*\/\s*/); m.when = p[0] || ''; m.place = p[1] || ''; m.summary = p.slice(2).join(' / '); return; }
+      m.stats.push(inner);
+    } else if (!(isStar(t) && / [-–—] /.test(t))) m.stats.push(t.replace(/^\*+|\*+$/g, ''));
+  });
+  return m;
+}
+// 희영 턴: *를 열고 안 닫았으면 그 자리부터 메시지 끝까지 행동으로 본다
+function fixStars(lines){
+  let inStar = false;
+  return lines.map(l => {
+    let t = l.trim(); if (!t) return l;
+    if (inStar) t = '*' + t;
+    const n = (t.match(/\*/g) || []).length;
+    if (n % 2){ t += '*'; inStar = true; } else inStar = false;
+    return t;
+  });
+}
+// "해결편"처럼 이름만 있는 짧은 희영 턴은 장 제목으로 쓴다
+const isLabel = s => { const t = String(s || '').trim(); return t && t.length <= 16 && !/\n/.test(t) && !/[*.!?…~"“”'‘’]/.test(t); };
+function readBody(lines, who){
+  const sayK = who === 'pc' ? 'say2' : 'say';
+  if (who === 'pc') lines = fixStars(lines);
+  const out = [];
+  let nextCand = false;
+  lines.forEach(l => {
+    let t = l.trim(); if (!t) return;
+    const im = t.match(ILL_RE);
+    if (im){ out.push({ type:'ill', cap:(im[1] || '').trim() }); nextCand = true; return; }
+    t = t.replace(/\*\*([^*]+)\*\*/g, '$1');
+    if (/^-{3,}$/.test(t) || isDiv(t) || (isStar(t) && isDiv(t.slice(1, -1).trim()))){ if (out.length) out.push({ type:'div' }); nextCand = true; return; }
+    let segs;
+    if (isStar(t)) segs = [{ t:t.slice(1, -1).trim(), k:'narr' }];
+    else {
+      segs = [];
+      t.split(/(\*[^*]+\*)/).forEach(part => {
+        if (!part.trim()) return;
+        if (isStar(part)) segs.push({ t:part.slice(1, -1).trim(), k:'aside' });
+        else segs.push({ t:part.replace(/\*/g, '').trim(), k:sayK });
+      });
+    }
+    if (!segs.length) return;
+    out.push({ type:'p', segs, cand:nextCand }); nextCand = false;
+  });
+  return out;
+}
+const turnsOf = e => { let t = e.turns; if (typeof t === 'string'){ try{ t = JSON.parse(t); }catch(x){ t = []; } } return Array.isArray(t) ? t : []; };
+const absImg = s => /^(https?:|data:|blob:)/i.test(s) ? s : 'https://mustangcruna.github.io/crescendo/' + String(s).replace(/^\.?\//, '');
+function getDoc(o){
+  let blocks = [], meta = { when:'', place:'', summary:'', stats:[] }, fallbackTitle = '';
+  if (o.srcMode === 'file'){
+    const e = entries[+$('entry').value];
+    if (!e) return null;
+    turnsOf(e).forEach((t, ti) => {
+      const start = blocks.length;
+      if (o.withUser && t.showUser && t.user && t.user.trim()){
+        if (isLabel(t.user)) blocks.push({ type:'head', t:t.user.trim(), cand:true });
+        else blocks.push(...readBody(String(t.user).replace(/\r/g, '').split('\n'), 'pc'));
+      }
+      const sp = splitText(t.reply);
+      blocks.push(...readBody(sp.body));
+      (Array.isArray(t.images) ? t.images : []).forEach(im => { if (im && im.src) blocks.push({ type:'ill', src:absImg(im.src), cap:im.cap || '' }); });
+      const m = readMeta(sp.meta);
+      if (!meta.when && m.when){ meta.when = m.when; meta.place = m.place; meta.summary = m.summary; }
+      if (m.stats.length) meta.stats = m.stats;
+      if (ti > 0 && blocks[start]) blocks[start].cand = true;
+    });
+    fallbackTitle = e.title || '';
+  } else {
+    const sp = splitText($('src').value);
+    blocks = readBody(sp.body); meta = readMeta(sp.meta);
+  }
+  const title = o.title || fallbackTitle || meta.summary || '제목 없는 기록';
+  return { blocks, meta, title };
+}
+
+/* ---------- 글자 재기 ---------- */
+const mctx = document.createElement('canvas').getContext('2d');
+let wCache = new Map();
+const fontStr = (o, size, w) => `${w || 400} ${size}px "${o.font}", "Noto Serif KR", serif`;
+function cw(c, o){ const key = o.font + '|' + c; let w = wCache.get(key); if (w == null){ mctx.font = fontStr(o, 100); w = mctx.measureText(c).width / 100; wCache.set(key, w); } return w; }
+const ROT = /[\-—–―~…‥()\[\]{}<>「」『』“”‘’"'〈〉《》:;ー─〜]/;
+const SMALLP = /[.,、。]/;
+function advFn(o, size, vertical){
+  if (!vertical) return c => c === ' ' ? cw(' ', o) * size : (cw(c, o) + o.tr) * size;
+  return c => c === ' ' ? size * 0.35 : SMALLP.test(c) ? size * 0.55 : /[A-Za-z0-9]/.test(c) ? size * 0.72 : size * (1 + o.tr);
+}
+function charsOf(segs, o, vertical){
+  const out = [];
+  segs.forEach((s, i) => {
+    let t = s.t;
+    if ((s.k === 'say' || s.k === 'say2') && o.quotes && !/^["“'‘「『(]/.test(t)) t = vertical ? '「' + t + '」' : '“' + t + '”';
+    if (i > 0) out.push({ c:' ', k:s.k });
+    for (const c of t) out.push({ c, k:s.k });
+  });
+  return out;
+}
+// 줄 나누기: 띄어쓰기 단위로만 바꾸고, 다음 단어가 아주 조금 모자라면 자간을 살짝 당겨서 끌어올린다(tol)
+function breakLines(chars, len, indentW, adv, tol){
+  tol = tol || 0;
+  const words = []; let wd = [];
+  chars.forEach(ch => { wd.push(ch); if (ch.c === ' '){ words.push(wd); wd = []; } });
+  if (wd.length) words.push(wd);
+  const lines = []; let cur = [], w = 0, first = true;
+  const avail = () => len - (first ? indentW : 0);
+  const push = last => { while (cur.length && cur[cur.length - 1].c === ' ') cur.pop(); lines.push({ chars:cur, indent:first ? indentW : 0, last }); first = false; cur = []; w = 0; };
+  for (const word of words){
+    const ww = word.reduce((s, ch) => s + adv(ch.c), 0);
+    const core = word[word.length - 1].c === ' ' ? ww - adv(' ') : ww;
+    if (w + core <= avail() + (cur.length ? tol : 0)){ cur.push(...word); w += ww; continue; }
+    if (cur.length) push(false);
+    if (core <= avail()){ cur.push(...word); w += ww; continue; }
+    for (const ch of word){
+      const a = adv(ch.c);
+      if (w + a > avail() && cur.length && ch.c !== ' ' && !/[.,!?…」』”’)\]~]/.test(ch.c)) push(false);
+      if (!(cur.length === 0 && ch.c === ' ')){ cur.push(ch); w += a; }
+    }
+  }
+  if (cur.length) push(true); else if (lines.length) lines[lines.length - 1].last = true;
+  return lines;
+}
+
+/* ---------- 지면 짜기 ---------- */
+function geometry(o){
+  const W = 1080, H = Math.round(W * o.ratio), m = o.mg, fs = o.fs, pitch = fs * o.lh;
+  const headH = o.head ? fs * 1.5 : 0, footH = o.pageno ? fs * 1.5 : 0;
+  const area = { x:m, y:m + headH, w:W - 2 * m, h:H - 2 * m - headH - footH };
+  const vertical = o.layout === 'v';
+  return { W, H, m, fs, pitch, area, vertical, len:vertical ? area.h : area.w, cap:vertical ? area.w : area.h, adv:advFn(o, fs, vertical) };
+}
+function makeItems(doc, o, L){
+  const items = [], indentW = o.indent ? L.fs : 0, tol = o.justify ? L.fs * 0.45 : 0;
+  let pid = 0;
+  const addPara = (chars, cand, opt) => {
+    const lines = breakLines(chars, L.len, opt && opt.noIndent ? 0 : indentW, L.adv, opt && opt.center ? 0 : tol);
+    const id = pid++;
+    lines.forEach((ln, i) => items.push({ t:'line', line:ln, h:L.pitch, cand:cand && i === 0, center:opt && opt.center, pid:id, li:i, ln:lines.length, mark:i === 0 && opt && opt.mark }));
+    items.push({ t:'gap', h:o.pg * L.pitch });
+  };
+  doc.blocks.forEach(b => {
+    if (b.type === 'ill'){ if (o.ills) items.push({ t:'ill', h:0, ill:b }); return; }
+    if (b.type === 'div'){ items.push({ t:'div', h:L.pitch * 1.6 }); return; }
+    if (b.type === 'head'){ items.push({ t:'div', h:L.pitch * 1.2 }); addPara([...b.t].map(c => ({ c, k:'aside' })), true, { noIndent:true, center:true }); return; }
+    const sayseg = b.segs.find(s => s.k === 'say' || s.k === 'say2');
+    addPara(charsOf(b.segs, o, L.vertical), b.cand, { mark:sayseg ? sayseg.k : null, noIndent:!!sayseg && b.segs[0].k !== 'narr' });
+  });
+  if (o.notes && doc.meta.stats.length){
+    items.push({ t:'div', h:L.pitch * 1.6 });
+    doc.meta.stats.forEach(s => addPara([...s].map(c => ({ c, k:'aside' })), false, { noIndent:true }));
+  }
+  while (items.length && items[items.length - 1].t !== 'line' && items[items.length - 1].t !== 'ill') items.pop();
+  return items;
+}
+// 쪽 나누기: 한 문단의 첫 줄만 쪽 끝에, 마지막 줄만 다음 쪽 맨 위에 덩그러니 남지 않게 한다
+function paginate(items, from, to, cap, firstCap){
+  const pages = []; let page = [], pos = 0, c = firstCap;
+  for (let i = from; i < to; i++){
+    const it = items[i];
+    if (it.t === 'ill'){ if (page.length) pages.push(page); pages.push([{ i, pos:0 }]); page = []; pos = 0; c = cap; continue; }
+    if (it.t === 'gap'){ if (page.length && pos + it.h <= c) pos += it.h; continue; }
+    if (it.t === 'div' && !page.length) continue;
+    if (pos + it.h > c + 0.5 && page.length){
+      const carry = [];
+      if (it.t === 'line'){
+        const a = page[page.length - 1], A = items[a.i];
+        if (it.li === it.ln - 1 && it.ln >= 3 && A.t === 'line' && A.pid === it.pid && A.li >= 1 && page.length > 1) carry.push(page.pop());
+        const b = page[page.length - 1], B = b && items[b.i];
+        if (B && B.t === 'line' && B.li === 0 && B.ln >= 2 && B.pid === it.pid && page.length > 1) carry.unshift(page.pop());
+      }
+      pages.push(page); page = []; pos = 0; c = cap;
+      if (it.t === 'div') continue;
+      carry.forEach(e => { page.push({ i:e.i, pos }); pos += items[e.i].h; });
+    }
+    page.push({ i, pos }); pos += it.h;
+  }
+  if (page.length) pages.push(page);
+  return pages;
+}
+function bind(items, o, L, firstCap, hasCover){
+  const groups = []; let from = 0, g = 0;
+  const isIll = pg => items[pg[0].i].t === 'ill';
+  const cnt = pages => (o.ills && o.illMode === 'spread') ? pages.length - pages.filter((pg, k) => k < pages.length - 1 && isIll(pg) && !isIll(pages[k + 1])).length : pages.length;
+  while (from < items.length){
+    while (from < items.length && items[from].t !== 'line' && items[from].t !== 'ill') from++;
+    if (from >= items.length) break;
+    const max = o.max - (g === 0 && hasCover ? 1 : 0);
+    const fc = g === 0 ? firstCap : L.cap;
+    const pages = paginate(items, from, items.length, L.cap, fc);
+    if (cnt(pages) <= max){ groups.push(pages); break; }
+    // 남은 장수를 고르게 나눠 마지막 묶음만 홀쭉해지지 않게, 되도록 턴이 바뀌는 자리에서 끊는다
+    const aim = Math.min(max, Math.ceil(pages.length / Math.ceil(pages.length / max)) + 1);
+    let best = -1, bestP = -1;
+    pages.forEach((pg, p) => { if (p >= aim) return; pg.forEach(e => { if (e.i > from && items[e.i].cand && p >= bestP){ best = e.i; bestP = p; } }); });
+    const cut = (best > 0 && bestP >= Math.floor(aim * 0.6)) ? best : pages[Math.min(aim, pages.length - 1)][0].i;
+    let to = cut; while (to > from && items[to - 1].t !== 'line' && items[to - 1].t !== 'ill') to--;
+    groups.push(paginate(items, from, to, L.cap, fc));
+    from = cut; g++;
+  }
+  return groups;
+}
+
+/* ---------- 그리기 ---------- */
+const mix = (a, b, t) => { const A = hex(a), B = hex(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')'; };
+function coverFit(ctx, img, x, y, w, h){
+  const r = Math.max(w / img.width, h / img.height), sw = w / r, sh = h / r;
+  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
+}
+// 여백 표시: 재훈은 검정, 희영은 금색으로 고정 (어두운 바탕에서는 재훈 표시만 밝게)
+function markColor(k, o){ const dark = lum(o.cA) < 0.2; return k === 'say2' ? (dark ? '#e2b54a' : '#c9a227') : (dark ? '#ece7dd' : '#1d1c21'); }
+function drawMark(ctx, shape, x, y, r, color){
+  ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = color; ctx.beginPath();
+  if (shape === 'ring'){ ctx.lineWidth = r * 0.34; ctx.arc(x, y, r * 0.72, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); return; }
+  if (shape === 'moon'){
+    ctx.rect(x - r * 2, y - r * 2, r * 4, r * 4); ctx.arc(x + r * 0.45, y - r * 0.25, r * 0.85, 0, Math.PI * 2, true); ctx.clip('evenodd');
+    ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, Math.PI * 2); ctx.fill(); ctx.restore(); return;
+  }
+  if (shape === 'drop'){ ctx.moveTo(x, y - r); ctx.bezierCurveTo(x + r * 0.9, y - r * 0.1, x + r * 0.75, y + r * 0.9, x, y + r * 0.9); ctx.bezierCurveTo(x - r * 0.75, y + r * 0.9, x - r * 0.9, y - r * 0.1, x, y - r); }
+  else if (shape === 'petal'){ ctx.moveTo(x, y + r); ctx.bezierCurveTo(x + r * 1.05, y + r * 0.15, x + r * 0.6, y - r, x, y - r * 0.55); ctx.bezierCurveTo(x - r * 0.6, y - r, x - r * 1.05, y + r * 0.15, x, y + r); }
+  else { const q = r * 0.25; ctx.moveTo(x, y - r); ctx.lineTo(x + q, y - q); ctx.lineTo(x + r, y); ctx.lineTo(x + q, y + q); ctx.lineTo(x, y + r); ctx.lineTo(x - q, y + q); ctx.lineTo(x - r, y); ctx.lineTo(x - q, y - q); ctx.closePath(); }
+  ctx.fill(); ctx.restore();
+}
+function drawChar(ctx, c, x, y, a, fs, vertical){
+  if (!vertical){ ctx.fillText(c, x, y); return; }
+  if (ROT.test(c)){ ctx.save(); ctx.translate(x, y + a / 2); ctx.rotate(Math.PI / 2); ctx.fillText(c, 0, 0); ctx.restore(); }
+  else if (SMALLP.test(c)) ctx.fillText(c, x + fs * 0.32, y + a / 2 - fs * 0.22);
+  else ctx.fillText(c, x, y + a / 2);
+}
+// 양쪽 정렬: 남는 자리를 띄어쓰기 2, 글자 사이 1의 비율로 고르게 나누고, 넘치는 줄은 같은 방식으로 살짝 당긴다
+function drawLine(ctx, ln, o, L, x, y, opt){
+  const fs = opt && opt.fs || L.fs, adv = opt && opt.adv || L.adv, len = opt && opt.len || L.len;
+  const col = { narr:o.cInk, say:o.cSay, say2:o.cSay2, aside:o.cAside };
+  const nat = ln.chars.reduce((s, ch) => s + adv(ch.c), 0);
+  let extraSp = 0, extraCh = 0;
+  const room = len - ln.indent - nat;
+  const sp = ln.chars.filter(ch => ch.c === ' ').length, gaps = Math.max(0, ln.chars.length - 1);
+  if (opt && opt.center){ if (L.vertical && !opt.horiz) y += room / 2; else x += room / 2; }
+  else if (room < 0){ const u = room / (2 * sp + gaps || 1); extraSp = 2 * u; extraCh = u; }
+  else if (o.justify && !ln.last && room > 0 && room < len * 0.4){
+    if (sp){ extraCh = Math.min(room / (2 * sp + gaps), fs * 0.1); extraSp = (room - extraCh * gaps) / sp; }
+    else if (gaps){ extraCh = Math.min(room / gaps, fs * 0.15); }
+  }
+  const vert = L.vertical && !(opt && opt.horiz);
+  ctx.textAlign = vert ? 'center' : 'left'; ctx.textBaseline = 'middle';
+  let p = vert ? y + ln.indent : x + ln.indent;
+  ln.chars.forEach(ch => {
+    const a = adv(ch.c);
+    ctx.fillStyle = col[ch.k] || o.cInk;
+    if (ch.c !== ' ') vert ? drawChar(ctx, ch.c, x, p, a, fs, true) : ctx.fillText(ch.c, p, y);
+    p += a + (ch.c === ' ' ? extraSp : 0) + extraCh;
+  });
+}
+function titleLines(doc, o, L, size, len, vertical){
+  const adv = advFn(o, size, vertical);
+  return { lines:breakLines([...doc.title].map(c => ({ c, k:'narr' })), len, 0, adv), adv };
+}
+function picTop(doc, o, L){
+  const picH = Math.round(L.H * 0.4), ts = L.fs * 1.4;
+  const tl = titleLines(doc, o, L, ts, L.area.w, false);
+  const dateH = (doc.meta.when ? L.fs * 1.5 : 0);
+  const used = L.m + picH + L.fs * 0.9 + tl.lines.length * ts * 1.3 + dateH + L.fs * 0.6;
+  return { picH, ts, tl, used, top:used - L.area.y };
+}
+function paintBg(ctx, P){
+  const { o, L } = book, { W, H } = L;
+  if (o.cA.toLowerCase() === o.cB.toLowerCase()) ctx.fillStyle = o.cA;
+  else {
+    // 쪽 위쪽은 앞 쪽의 끝 색, 아래쪽은 다음 쪽의 시작 색: 쪽과 쪽이 끊기지 않고 이어서 물든다
+    const N = Math.max(1, book.total), gr = ctx.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, mix(o.cA, o.cB, P.n / N)); gr.addColorStop(1, mix(o.cA, o.cB, (P.n + 1) / N));
+    ctx.fillStyle = gr;
+  }
+  ctx.fillRect(0, 0, W, H);
+  if (bgImg && o.bgA > 0){ ctx.globalAlpha = o.bgA; coverFit(ctx, bgImg, 0, 0, W, H); ctx.globalAlpha = 1; }
+}
+function folio(ctx, P){ const { o, L } = book; if (!o.pageno) return; ctx.font = fontStr(o, L.fs * 0.6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = o.cAside; ctx.fillText(String(P.n + 1), L.W / 2, L.H - L.m + L.fs * 0.1); }
+function drawPage(ctx, P, scale, ox){
+  const { o, L, doc } = book, { W, H, fs } = L;
+  ctx.setTransform(scale, 0, 0, scale, (ox || 0) * scale, 0);
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  paintBg(ctx, P);
+  if (P.kind === 'ill'){
+    const ill = P.ill || {}, img = ill.img, cap = ill.cap || '';
+    const top = L.m + fs * 1.3, capH = cap ? fs * 2.2 : 0, boxW = W - 2 * L.m, boxH = H - top - L.m - capH - fs * 1.6;
+    const RN = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
+    ctx.font = fontStr(o, fs * 0.5); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = o.cAside;
+    ctx.fillText('ILLUST · ' + (RN[(ill.no || 1) - 1] || ill.no || ''), W / 2, L.m + fs * 0.2);
+    let dw = boxW, dh = boxH * 0.6, dx = L.m, dy = top + (boxH - dh) / 2;
+    if (img){ const r = Math.min(boxW / img.width, boxH / img.height); dw = img.width * r; dh = img.height * r; dx = (W - dw) / 2; dy = top + (boxH - dh) / 2; ctx.drawImage(img, dx, dy, dw, dh); }
+    else { ctx.fillStyle = mix(o.cA, o.cInk, 0.07); ctx.fillRect(dx, dy, dw, dh); ctx.fillStyle = o.cAside; ctx.font = fontStr(o, fs * 0.55); ctx.fillText('그림을 불러오지 못했어요 · 삽화 그림을 올려 주세요', W / 2, dy + dh / 2); }
+    if (cap){ ctx.font = fontStr(o, fs * 0.62); ctx.fillStyle = o.cAside; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(cap, W / 2, dy + dh + fs * 1.3); }
+    folio(ctx, P); return;
+  }
+  const when = [doc.meta.when, doc.meta.place].filter(Boolean).join(' · ');
+  if (P.kind === 'cover'){
+    if (L.vertical){
+      const ts = fs * 1.8, tl = titleLines(doc, o, L, ts, H * 0.56, true), pitch = ts * 1.5;
+      const total = tl.lines.length * pitch, x0 = W / 2 + total / 2 - pitch / 2 + (when ? fs * 0.8 : 0);
+      ctx.font = fontStr(o, ts, 700);
+      tl.lines.forEach((ln, i) => drawLine(ctx, ln, o, L, x0 - i * pitch, H * 0.2, { fs:ts, adv:tl.adv, len:H * 0.56 }));
+      if (when){ const ds = fs * 0.72, da = advFn(o, ds, true), dl = breakLines([...when].map(c => ({ c, k:'aside' })), H * 0.5, 0, da);
+        ctx.font = fontStr(o, ds); dl.forEach((ln, i) => drawLine(ctx, ln, o, L, x0 - total - fs * 0.6 - i * ds * 1.5, H * 0.2 + fs, { fs:ds, adv:da, len:H * 0.5 })); }
+    } else {
+      const ts = fs * 1.75, tl = titleLines(doc, o, L, ts, L.area.w * 0.86, false), lh = ts * 1.3;
+      let y = H * 0.42 - (tl.lines.length * lh) / 2;
+      ctx.font = fontStr(o, ts, 700);
+      tl.lines.forEach(ln => { drawLine(ctx, ln, o, L, L.area.x + L.area.w * 0.07, y + lh / 2, { fs:ts, adv:tl.adv, len:L.area.w * 0.86, center:true, horiz:true }); y += lh; });
+      if (o.marks){ drawMark(ctx, o.markShape, W / 2 - fs * 0.45, y + fs * 1.0, fs * 0.22, markColor('say', o)); drawMark(ctx, o.markShape, W / 2 + fs * 0.45, y + fs * 1.0, fs * 0.22, markColor('say2', o)); }
+      else { ctx.fillStyle = o.cAside; ctx.fillRect(W / 2 - 28, y + fs * 0.9, 56, 2); }
+      if (when){ ctx.font = fontStr(o, fs * 0.72); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = o.cAside; ctx.fillText(when, W / 2, y + fs * 2.3); }
+    }
+    return;
+  }
+  if (o.head && !(P.pic)){ ctx.font = fontStr(o, fs * 0.58); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = o.cAside; ctx.fillText(doc.title, W / 2, L.m + fs * 0.4); }
+  let off = 0;
+  if (P.pic){
+    const pt = picTop(doc, o, L); off = pt.top;
+    if (picImg) coverFit(ctx, picImg, L.m, L.m, W - 2 * L.m, pt.picH);
+    else { ctx.fillStyle = mix(o.cA, o.cInk, 0.07); ctx.fillRect(L.m, L.m, W - 2 * L.m, pt.picH); }
+    let y = L.m + pt.picH + fs * 0.9;
+    ctx.font = fontStr(o, pt.ts, 700);
+    pt.tl.lines.forEach(ln => { drawLine(ctx, ln, o, L, L.area.x, y + pt.ts * 0.65, { fs:pt.ts, adv:pt.tl.adv, len:L.area.w, horiz:true }); y += pt.ts * 1.3; });
+    if (when){ ctx.font = fontStr(o, fs * 0.66); ctx.textAlign = 'left'; ctx.fillStyle = o.cAside; ctx.fillText(when, L.area.x, y + fs * 0.6); }
+  }
+  ctx.font = fontStr(o, fs);
+  P.entries.forEach(e => {
+    const it = book.items[e.i], pos = e.pos + off;
+    if (it.t === 'div'){
+      ctx.fillStyle = o.cAside; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = fontStr(o, fs * 0.7);
+      if (L.vertical) ctx.fillText('◇', L.area.x + L.area.w - pos - it.h / 2, L.area.y + L.area.h / 2);
+      else ctx.fillText('◇', W / 2, L.area.y + pos + it.h / 2);
+      ctx.font = fontStr(o, fs); return;
+    }
+    if (L.vertical){
+      const cx = L.area.x + L.area.w - pos - L.pitch / 2;
+      if (it.mark && o.marks) drawMark(ctx, o.markShape, cx, L.area.y - fs * 0.85, fs * 0.2, markColor(it.mark, o));
+      drawLine(ctx, it.line, o, L, cx, L.area.y, { center:it.center });
+    } else {
+      const cy = L.area.y + pos + L.pitch / 2;
+      if (it.mark && o.marks) drawMark(ctx, o.markShape, L.area.x - fs * 0.95, cy, fs * 0.2, markColor(it.mark, o));
+      drawLine(ctx, it.line, o, L, L.area.x, cy, { center:it.center });
+    }
+    ctx.font = fontStr(o, fs);
+  });
+  folio(ctx, P);
+}
+function drawSheet(ctx, sh, scale){
+  sh.forEach((P, k) => { ctx.save(); drawPage(ctx, P, scale, k * book.L.W); ctx.restore(); });
+  if (sh.length > 1){
+    const { W, H } = book.L; ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    const gr = ctx.createLinearGradient(W - 46, 0, W + 46, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.09)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr; ctx.fillRect(W - 46, 0, 92, H);
+  }
+}
+
+/* ---------- 엮기 ---------- */
+let busy = 0;
+async function build(){
+  const my = ++busy;
+  const o = S(); syncUI();
+  const doc = getDoc(o);
+  if (!doc || !doc.blocks.length){ $('sum').textContent = o.srcMode === 'file' ? '엮을 일지를 골라 주세요' : '원고를 붙여 넣어 주세요'; $('out').replaceChildren(); book = null; return; }
+  const sample = [...new Set(doc.title + doc.blocks.map(b => (b.segs || []).map(s => s.t).join(' ') + (b.cap || '') + (b.t || '')).join('') + doc.meta.stats.join('') + doc.meta.when + doc.meta.place + '“”「」◇0123456789 ')].join('');
+  try{ await Promise.race([Promise.all([document.fonts.load(fontStr(o, 40), sample), document.fonts.load(fontStr(o, 40, 700), doc.title)]), new Promise(r => setTimeout(r, 6000))]); }catch(e){}
+  if (my !== busy) return;
+  const illBlocks = doc.blocks.filter(b => b.type === 'ill');
+  await Promise.all(illBlocks.map(async (b, k) => { b.no = k + 1; b.img = illUploads[k] || (b.src ? await loadUrl(b.src) : null); }));
+  if (my !== busy) return;
+  wCache = new Map();
+  const L = geometry(o);
+  if (o.layout === 'pic') L.vertical = false;
+  const items = makeItems(doc, o, L);
+  const hasCover = o.cover && o.layout !== 'pic';
+  const firstCap = o.layout === 'pic' ? L.cap - picTop(doc, o, L).top : L.cap;
+  const groups = bind(items, o, L, firstCap, hasCover);
+  const out = []; let n = 0;
+  groups.forEach((g, gi) => {
+    const list = [];
+    if (gi === 0 && hasCover) list.push({ kind:'cover', n:n++ });
+    g.forEach((entriesP, pi) => {
+      const it = items[entriesP[0].i], ill = entriesP.length === 1 && it.t === 'ill';
+      list.push(ill ? { kind:'ill', ill:it.ill, entries:entriesP, n:n++ } : { kind:'text', entries:entriesP, pic:o.layout === 'pic' && gi === 0 && pi === 0, n:n++ });
+    });
+    const sheets = [];
+    for (let k = 0; k < list.length; k++){
+      if (o.ills && o.illMode === 'spread' && list[k].kind === 'ill' && list[k + 1] && list[k + 1].kind === 'text'){ sheets.push([list[k], list[k + 1]]); k++; }
+      else sheets.push([list[k]]);
+    }
+    out.push(sheets);
+  });
+  book = { o, L, doc, items, groups:out, total:n };
+  render();
+}
+function render(){
+  const { L, groups, total } = book;
+  const sizes = groups.map(g => g.length);
+  $('sum').textContent = groups.length > 1 ? `총 ${total}쪽 · 그림 ${sizes.reduce((a, b) => a + b, 0)}장 · ${groups.length}묶음 (${sizes.join(' · ')}장)` : `총 ${total}쪽 · 그림 ${sizes[0]}장 · 한 묶음`;
+  const frag = document.createDocumentFragment(), sc = 0.4;
+  groups.forEach((g, gi) => {
+    const sec = document.createElement('section'); sec.className = 'grp';
+    const h = document.createElement('h2'); h.textContent = (groups.length > 1 ? `${gi + 1}번째 묶음` : '낱장') + ' ';
+    const sm = document.createElement('small'); sm.textContent = g.length + '장'; h.appendChild(sm);
+    if (groups.length > 1){ const b = document.createElement('button'); b.textContent = '이 묶음 받기'; b.addEventListener('click', () => saveZip([gi])); h.appendChild(b); }
+    sec.appendChild(h);
+    const grid = document.createElement('div'); grid.className = 'pages';
+    g.forEach((sh, pi) => {
+      const P = sh[0], fig = document.createElement('figure'), c = document.createElement('canvas');
+      if (sh.length > 1) fig.style.gridColumn = 'span 2';
+      c.width = Math.round(L.W * sc * sh.length); c.height = Math.round(L.H * sc);
+      c.setAttribute('role', 'button'); c.tabIndex = 0; c.setAttribute('aria-label', `${pi + 1}장 그림 받기`);
+      drawSheet(c.getContext('2d'), sh, sc);
+      const go = () => savePage(gi, pi);
+      c.addEventListener('click', go); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+      const cap = document.createElement('figcaption'); cap.textContent = P.kind === 'cover' ? '표지' : String(pi + 1) + (sh.length > 1 ? ' · 펼친면' : P.kind === 'ill' ? ' · 삽화' : '');
+      fig.append(c, cap); grid.appendChild(fig);
+    });
+    sec.appendChild(grid); frag.appendChild(sec);
+  });
+  $('out').replaceChildren(frag);
+}
+
+/* ---------- 받기 ---------- */
+const safe = s => String(s).replace(/[\\/:*?"<>|\n]/g, '').trim().slice(0, 40) || '제본';
+const msg = t => { $('msg').textContent = t; };
+function full(sh){ const s = (book.o.outW || 1800) / book.L.W, c = document.createElement('canvas'); c.width = Math.round(book.L.W * s * sh.length); c.height = Math.round(book.L.H * s); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; drawSheet(x, sh, s); return new Promise(r => { try{ c.toBlob(r, 'image/png'); }catch(e){ r(null); } }); }
+async function getDL(){ if (DL) return DL; try{ if (window.claude && claude.use) DL = await claude.use('downloads'); }catch(e){} return DL; }
+async function saveFile(name, data){
+  const d = await getDL();
+  if (!d){
+    // 깃허브 등 바깥에서 열었을 때: 브라우저 기본 내려받기
+    const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    msg('받았어요: ' + name); return;
+  }
+  try{ await d.save({ filename:name, data }); msg('받았어요: ' + name); }
+  catch(e){ const c = e && e.code; msg(c === 'declined' ? '저장을 취소했어요.' : c === 'rate_limited' ? '이미 저장 창이 열려 있어요. 잠시 뒤 다시 눌러 주세요.' : '저장하지 못했어요 (' + (c || '알 수 없는 오류') + ')'); }
+}
+const fileName = (gi, pi) => `${safe(book.doc.title)}${book.groups.length > 1 ? '-' + (gi + 1) : ''}-${String(pi + 1).padStart(2, '0')}.png`;
+async function savePage(gi, pi){
+  if (!book) return;
+  const b = await full(book.groups[gi][pi]);
+  if (!b){ msg('이 장을 그림으로 만들지 못했어요. 삽화 그림을 직접 올려 보세요.'); return; }
+  await saveFile(fileName(gi, pi), b);
+}
+async function saveZip(which){
+  if (!book) return;
+  if (!window.JSZip){ msg('압축 도구를 불러오지 못했어요. 낱장을 눌러 한 장씩 받아 주세요.'); return; }
+  msg('그림을 찍는 중…');
+  const zip = new JSZip(), title = safe(book.doc.title), many = which.length > 1;
+  for (const gi of which){
+    const g = book.groups[gi];
+    for (let pi = 0; pi < g.length; pi++){
+      const b = await full(g[pi]);
+      if (!b){ msg('그림으로 만들지 못한 장이 있어요. 삽화 그림을 직접 올려 보세요.'); return; }
+      zip.file((many ? (gi + 1) + '/' : '') + String(pi + 1).padStart(2, '0') + '.png', b);
+    }
+  }
+  const blob = await zip.generateAsync({ type:'blob' });
+  await saveFile(title + (which.length === 1 && book.groups.length > 1 ? '-' + (which[0] + 1) : '') + '.zip', blob);
+}
+// 휴대폰: 공유 창으로 사진 앱에 한꺼번에 저장 (한 묶음씩)
+const canShareFiles = (() => { try{ return !!(navigator.canShare && navigator.canShare({ files:[new File([new Blob(['x'])], 'a.png', { type:'image/png' })] })) && !(window.claude && claude.use); }catch(e){ return false; } })();
+async function shareGroups(){
+  if (!book) return;
+  for (let gi = 0; gi < book.groups.length; gi++){
+    msg(`${gi + 1}번째 묶음 그림을 찍는 중…`);
+    const files = [];
+    for (let pi = 0; pi < book.groups[gi].length; pi++){ const b = await full(book.groups[gi][pi]); if (b) files.push(new File([b], fileName(gi, pi), { type:'image/png' })); }
+    try{ await navigator.share({ files }); }catch(e){ msg('공유를 멈췄어요.'); return; }
+  }
+  msg('공유 창으로 보냈어요.');
+}
+
+/* ---------- 프리셋 ---------- */
+function iconCanvas(p){ const c = document.createElement('canvas'); c.width = c.height = 36; const x = c.getContext('2d'); x.fillStyle = p.cA; x.beginPath(); x.arc(18, 18, 17, 0, Math.PI * 2); x.fill(); drawMark(x, p.markShape || 'star', 18, 18, 11, '#c9a227'); return c; }
+function renderPals(){
+  const pals = store.get('pals', []), box = $('pals'); box.replaceChildren();
+  pals.forEach((p, i) => {
+    const chip = document.createElement('span'); chip.className = 'chip';
+    const b = document.createElement('button');
+    b.append(iconCanvas(p), document.createTextNode(p.name));
+    b.addEventListener('click', () => { setRadio('theme', p.theme); COLOR_IDS.forEach(k => { if (p[k]) $(k).value = p[k]; }); if (p.markShape) $('markShape').value = p.markShape; changed(); });
+    const x = document.createElement('button'); x.textContent = '×'; x.setAttribute('aria-label', p.name + ' 지우기');
+    x.addEventListener('click', () => { const l = store.get('pals', []); l.splice(i, 1); store.set('pals', l); renderPals(); });
+    chip.append(b, x); box.appendChild(chip);
+  });
+}
+$('palSave').addEventListener('click', () => {
+  const name = $('palName').value.trim() || '프리셋 ' + (store.get('pals', []).length + 1);
+  const o = S(), p = { name, theme:o.theme, markShape:o.markShape }; COLOR_IDS.forEach(k => p[k] = $(k).value);
+  const l = store.get('pals', []).filter(x => x.name !== name); l.push(p); store.set('pals', l); $('palName').value = ''; renderPals();
+});
+
+/* ---------- 파일 ---------- */
+const readFile = (f, as) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; as === 'buf' ? r.readAsArrayBuffer(f) : r.readAsText(f); });
+const loadImg = f => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); });
+function setEntries(list, keepId){
+  entries = list.filter(x => x && x.turns);
+  const sel = $('entry'); sel.replaceChildren();
+  entries.map((x, i) => ({ x, i })).sort((a, b) => (b.x.added || 0) - (a.x.added || 0) || b.i - a.i).forEach(({ x, i }) => {
+    const t0 = turnsOf(x)[0] || {}, m = readMeta(splitText(t0.reply).meta);
+    const o = document.createElement('option'); o.value = i;
+    o.textContent = (x.secret ? '🔒 ' : '') + (x.title || m.summary || String(t0.reply || '').replace(/\*/g, '').slice(0, 30) || '제목 없는 일지') + (m.when ? ' · ' + m.when : '');
+    sel.appendChild(o);
+  });
+  if (keepId){ const i = entries.findIndex(x => x.id === keepId); if (i >= 0) sel.value = String(i); }
+}
+$('json').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try{
+    const d = JSON.parse(await readFile(f));
+    const list = Array.isArray(d) ? d : d.entries || [];
+    const ids = new Set(list.map(x => x && x.id));
+    setEntries(entries.filter(x => !ids.has(x.id)).concat(list));
+    setRadio('srcMode', 'file'); msg(list.length + '편을 더 불러왔어요.'); changed();
+  }catch(er){ msg('항해일지 파일(.json)을 읽지 못했어요.'); }
+});
+$('fontFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try{
+    const name = '내 글꼴 ' + f.name.replace(/\.[^.]+$/, '');
+    const face = new FontFace(name, await readFile(f, 'buf')); await face.load(); document.fonts.add(face);
+    addFont(name, name); $('font').value = name;
+    msg('글꼴을 올렸어요. 페이지를 새로 열면 다시 올려야 해요.'); changed();
+  }catch(er){ msg('글꼴 파일을 읽지 못했어요.'); }
+});
+$('bg').addEventListener('change', async e => { const f = e.target.files[0]; if (f){ bgImg = await loadImg(f); build(); } });
+$('pic').addEventListener('change', async e => { const f = e.target.files[0]; if (f){ picImg = await loadImg(f); build(); } });
+$('bgClear').addEventListener('click', () => { bgImg = null; $('bg').value = ''; build(); });
+$('illFiles').addEventListener('change', async e => { try{ illUploads = await Promise.all([...e.target.files].map(loadImg)); msg(illUploads.length + '장의 삽화를 올렸어요. 원고의 삽화 자리에 순서대로 들어가요.'); }catch(er){ msg('삽화 그림을 읽지 못했어요.'); } build(); });
+
+/* ---------- 연결 ---------- */
+let tm = 0;
+function changed(){ syncUI(); saveSettings(); clearTimeout(tm); tm = setTimeout(build, 220); }
+document.querySelectorAll('aside input:not([type=file]), aside select, aside textarea').forEach(el => el.addEventListener(el.type === 'range' || el.tagName === 'TEXTAREA' || el.type === 'text' ? 'input' : 'change', changed));
+document.querySelectorAll('input[name=theme]').forEach(r => r.addEventListener('change', () => { applyTheme(r.value); changed(); }));
+$('saveAll').addEventListener('click', () => book && saveZip(book.groups.map((g, i) => i)));
+if (canShareFiles){ $('shareAll').hidden = false; $('shareAll').addEventListener('click', shareGroups); }
+
+// 프리셋 심기 (크레센도는 이름이 같으면 새 값으로 바꾼다)
+if (!store.get('seeded2', false)){ const l = store.get('pals', []).filter(x => !SEED_PALS.some(p => p.name === x.name)); store.set('pals', SEED_PALS.concat(l)); store.set('seeded2', true); }
+loadSettings(); syncUI(); renderPals();
+
+// 리디바탕: 같은 자리의 fonts/RIDIBatang.woff 가 있으면 목록 맨 앞에 넣고 기본 글꼴로 쓴다
+const hadFont = (store.get('settings', null) || {}).font;
+new FontFace('RIDIBatang', "url('fonts/RIDIBatang.woff') format('woff')").load().then(f => {
+  document.fonts.add(f); addFont('RIDIBatang', '리디바탕', true);
+  if (!hadFont || hadFont === 'RIDIBatang') $('font').value = 'RIDIBatang';
+  build();
+}).catch(() => {});
+
+// 항해일지 불러오기: 서식기의 '제본하기'로 넘어온 일지(비밀 일지 포함) + 같은 자리의 data.json
+(async () => {
+  const want = new URLSearchParams(location.search).get('log');
+  let list = [];
+  try{ const r = await fetch('data.json', { cache:'no-store' }); if (r.ok){ const d = await r.json(); list = Array.isArray(d) ? d : d.entries || []; } }catch(e){}
+  try{
+    const h = JSON.parse(localStorage.getItem('jebon-handoff') || 'null');
+    if (h && h.entry && h.entry.turns && Date.now() - (h.at || 0) < 24 * 3600e3){ list = list.filter(x => x.id !== h.entry.id).concat([h.entry]); }
+  }catch(e){}
+  if (list.length){ setEntries(list, want); if (!want && !$('entry').value) $('entry').selectedIndex = 0; setRadio('srcMode', 'file'); }
+  else setRadio('srcMode', store.get('src', null) ? 'paste' : 'file');
+  if (!list.length && !store.get('src', null)) setRadio('srcMode', 'paste');
+  syncUI(); build();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => build());
+})();
+}
+</script>
+</body>
+</html>
