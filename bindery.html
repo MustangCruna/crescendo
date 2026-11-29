@@ -132,7 +132,7 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
     <label for="lh">행간 <span class="val" id="lhV"></span></label><input type="range" id="lh" min="1.3" max="2.3" step="0.05" value="1.75">
     <label for="tr">자간 <span class="val" id="trV"></span></label><input type="range" id="tr" min="-0.08" max="0.15" step="0.01" value="0">
     <label for="pg">문단 사이 <span class="val" id="pgV"></span></label><input type="range" id="pg" min="0" max="1.2" step="0.05" value="0.3">
-    <label for="mg">여백 <span class="val" id="mgV"></span></label><input type="range" id="mg" min="50" max="170" step="2" value="104">
+    <label for="mg">여백 <span class="val" id="mgV"></span></label><input type="range" id="mg" min="40" max="170" step="2" value="68">
     <label class="chk"><input type="checkbox" id="indent" checked>첫 줄 들여쓰기</label>
     <label class="chk"><input type="checkbox" id="justify" checked>양쪽 정렬 (띄어쓰기 고르게)</label>
     <label class="chk"><input type="checkbox" id="quotes" checked>대사에 따옴표 붙이기</label>
@@ -243,6 +243,8 @@ function loadSettings(){
   if (!$('markShape').value) $('markShape').value = 'star';
   if (o.font && [...$('font').options].some(f => f.value === o.font)) $('font').value = o.font;
   RANGES.forEach(k => { if (o[k] != null) $(k).value = o[k]; });
+  // 11/29 기본 여백을 예전 서식기처럼 좁힘: 예전 기본값(104)을 그대로 쓰던 설정은 새 기본값(68)으로 옮긴다
+  if (!store.get('mg68', false)){ if (+o.mg === 104) $('mg').value = 68; store.set('mg68', true); }
   CHECKS.forEach(k => { if (o[k] != null) $(k).checked = o[k]; });
   COLOR_IDS.forEach(k => { if (o[k]) $(k).value = o[k]; });
 }
