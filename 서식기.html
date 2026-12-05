@@ -239,8 +239,8 @@
 /* ===== 대사 주인 (12/5) · CR_SPK — 항해일지(index) · 서식기 · 제본소 세 파일에 같은 내용으로 들어 있다. 고치면 셋 다 고칠 것 =====
    대사 한 줄마다 j(재훈) · h(희영) · o(기타) 를 정한다. 순서:
    ① 이름표: 줄 맨 앞 '재훈:' '희영:' '프라이드:' … (이름표는 지우고 색만 · keep 이면 남김)
-   ② 바로 앞 서술 줄의 주어: 그녀/희영/크루나 → h · 나/내가 → 서술자 · 그가/재훈/머스탱 → j · 아는 다른 이름 → o (뒤 문장부터 거꾸로)
-   ③ 말투: ~냥 → o(서윤) · ~요/~니다/함장님/여보 → h
+   ② 바로 앞 서술 줄의 주어(소유격 '그녀의 ○○에'는 빼고): 그녀/희영/크루나 → h · 나/내가 → 서술자 · 그가/재훈/머스탱 → j · 아는 다른 이름 → o (뒤 문장부터 거꾸로)
+   ③ 말투: ~냥 → o(서윤) · ~요/~니다/함장님 → h ('여보'는 둘 다 써서 안 봄)
    ④ 바로 위가 '기타' 대사면 이어서 말한 것으로 (희영은 근거가 있을 때만)
    ⑤ 끝까지 모르면 서술자 (AI 답변 = 재훈 · 내가 쓴 부분 = 희영)
    항해일지 편집 모드에서 대사를 누르면 이름표가 본문에 써진다 → 그 뒤로는 ① 로 정해진다 */
@@ -258,8 +258,13 @@ function tagOf(t){ const m = TAG.exec(t); if (!m || STOP.test(m[1])) return null
 function fromNarr(line, narr){
   const sents = line.replace(/^\*|\*$/g, '').split(/(?<=[.!?…。])\s+/).filter(Boolean);
   for (let i = sents.length - 1; i >= 0; i--){
+    // 주어로 쓰인 것만 센다: '그녀의 정수리에'처럼 소유격 + 목적어/장소는 빼고, '그녀의 손가락이'처럼 주어를 꾸미면 센다
     let last = null, m; SUBJ.lastIndex = 0;
-    while ((m = SUBJ.exec(sents[i]))) last = m[1];
+    while ((m = SUBJ.exec(sents[i]))){
+      const after = sents[i].slice(m.index + m[1].length);
+      if (/^의\s/.test(after) && !/^의\s+[가-힣A-Za-z]+(이|가|은|는)(?![가-힣])/.test(after)) continue;
+      last = m[1];
+    }
     if (!last) continue;
     if (/^(그녀|김희영|희영|크루나)$/.test(last)) return 'h';
     if (/^(서재훈|재훈|머스탱|함장|그)$/.test(last)) return 'j';
@@ -271,7 +276,7 @@ function fromNarr(line, narr){
 function fromStyle(t){
   const s = t.replace(/\*[^*]*\*/g, '').trim();
   if (/냥[.!?~…♡♪"”]*$/.test(s)) return 'o';
-  if (/(함장님|여보)/.test(s) || /(요|니다|세요|죠|에요|예요|래요|네요|게요|까요)[.!?~…♡♪"”)]*$/.test(s)) return 'h';
+  if (/함장님/.test(s) || /(요|니다|세요|죠|에요|예요|래요|네요|게요|까요)[.!?~…♡♪"”)]*$/.test(s)) return 'h';
   return null;
 }
 /* lines: 줄 배열 · narr: 서술자('j' | 'h') → 줄마다 null(서술 · 빈 줄 · 구분선) 또는 { who, text(이름표 뗀 것), tag } */
