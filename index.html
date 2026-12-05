@@ -215,6 +215,13 @@
   }
   .prose p{ margin:0 0 1em; }
   .prose p.say{ border-left:2px solid var(--accent); padding-left:.85em; }
+  /* 12/5 대사 주인 색 (어두운 바탕이라 밝은 쪽) · 재훈 남색 계열 · 희영 금색 · 기타 흐린 색 */
+  .prose p.say.sp-j{ color:#a9bdf0; border-left-color:#6f8fd8; }
+  .prose p.say.sp-h{ color:#ecca63; border-left-color:#d8ad3c; }
+  .prose p.say.sp-o{ color:#aaa2b4; border-left-color:#6e6578; }
+  .prose p.say.sp-fix{ cursor:pointer; border-radius:0 6px 6px 0; }
+  .prose p.say.sp-fix:hover{ background:rgba(255,255,255,.05); }
+  .prose p.sp-div{ text-align:center; color:var(--accent); letter-spacing:.3em; opacity:.85; margin:1.4em 0; }
   .prose em{ font-style:normal; color:var(--muted); }
 
   /* 함선 상태 보고 */
@@ -584,6 +591,17 @@
       </label>
       <p class="hint">체크하면 ‘data.json 받기’에서 빠지고 ‘🔒 비밀 파일 받기’로만 받아져요. 비공개 저장소에 따로 올려 두세요.</p>
     </div>
+    <div>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input id="fSpk" type="checkbox" checked style="width:auto;margin:0">
+        🎨 대사 색 나누기 (재훈 남색 · 희영 금색 · 그 밖의 사람 흐린 색)
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:6px">
+        <input id="fSpkKeep" type="checkbox" style="width:auto;margin:0">
+        이름표 그대로 보이기 (메신저처럼 ‘이름: 대사’가 원래 내용일 때)
+      </label>
+      <p class="hint">대사 주인은 앞 서술과 말투로 짐작해요. 틀린 줄은 그 줄 맨 앞에 ‘재훈:’ ‘희영:’ ‘이름:’을 붙이거나, 편집 모드의 읽기 화면에서 그 대사를 누르면 재훈 → 희영 → 기타 순으로 바뀌어요. 이름표는 화면에 안 보여요.</p>
+    </div>
     <div class="row">
       <button class="btn" id="cancelBtn" type="button">취소</button>
       <button class="btn primary" id="saveBtn" type="button">기록하기</button>
@@ -679,6 +697,89 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="ph-lb" id="phLb" role="dialog" aria-modal="true" aria-label="사진 크게 보기" hidden><button class="x" type="button" aria-label="닫기">✕</button><button class="pv" type="button" aria-label="이전 사진">‹</button><img alt=""><p></p><button class="nx" type="button" aria-label="다음 사진">›</button></div>
 
+<script>
+/* ===== 대사 주인 (12/5) · CR_SPK — 항해일지(index) · 서식기 · 제본소 세 파일에 같은 내용으로 들어 있다. 고치면 셋 다 고칠 것 =====
+   대사 한 줄마다 j(재훈) · h(희영) · o(기타) 를 정한다. 순서:
+   ① 이름표: 줄 맨 앞 '재훈:' '희영:' '프라이드:' … (이름표는 지우고 색만 · keep 이면 남김)
+   ② 바로 앞 서술 줄의 주어: 그녀/희영/크루나 → h · 나/내가 → 서술자 · 그가/재훈/머스탱 → j · 아는 다른 이름 → o (뒤 문장부터 거꾸로)
+   ③ 말투: ~냥 → o(서윤) · ~요/~니다/함장님/여보 → h
+   ④ 바로 위가 '기타' 대사면 이어서 말한 것으로 (희영은 근거가 있을 때만)
+   ⑤ 끝까지 모르면 서술자 (AI 답변 = 재훈 · 내가 쓴 부분 = 희영)
+   항해일지 편집 모드에서 대사를 누르면 이름표가 본문에 써진다 → 그 뒤로는 ① 로 정해진다 */
+(function(){
+if (typeof window !== 'undefined' && window.CR_SPK) return;
+const J = /^(재훈|서재훈|머스탱|함장|함장님|mustang)$/i, HY = /^(희영|김희영|크루나|가이드|cruna)$/i;
+const STOP = /^(주의|참고|추신|ps|p\.s|bgm|요약|상황|시간|장소|일시|위치|속마음|날짜|기록|메모|tip|q|a|답|질문)$/i;
+const TAG = /^\s*([A-Za-z가-힣]{1,8})\s*[:：]\s*(\S[\s\S]*)$/;
+const OTHERS = '프라이드|도훈이?|서윤이?|방울이?|제이|지부장|아들|딸|아이|점원|사장님?|선생님?|의사|관장님?|부관|대원|병사|요원|직원|웨이터|할머니|할아버지|어머니|아버지|엄마|아빠|J|K';
+const SUBJ = new RegExp('(?<![가-힣A-Za-z])(그녀|김희영|희영|크루나|서재훈|재훈|머스탱|함장|' + OTHERS + '|그(?=[가는도])|나(?=[는도가])|내가)', 'g');
+const isStar = t => /^\*[^*]+\*$/.test(t);
+const isRule = t => /^-{3,}$/.test(t) || /^[✧✦*·\s]{3,}$/.test(t);
+const nameWho = n => J.test(n) ? 'j' : HY.test(n) ? 'h' : 'o';
+function tagOf(t){ const m = TAG.exec(t); if (!m || STOP.test(m[1])) return null; return { name:m[1], who:nameWho(m[1]), rest:m[2] }; }
+function fromNarr(line, narr){
+  const sents = line.replace(/^\*|\*$/g, '').split(/(?<=[.!?…。])\s+/).filter(Boolean);
+  for (let i = sents.length - 1; i >= 0; i--){
+    let last = null, m; SUBJ.lastIndex = 0;
+    while ((m = SUBJ.exec(sents[i]))) last = m[1];
+    if (!last) continue;
+    if (/^(그녀|김희영|희영|크루나)$/.test(last)) return 'h';
+    if (/^(서재훈|재훈|머스탱|함장|그)$/.test(last)) return 'j';
+    if (/^(나|내가)$/.test(last)) return narr;
+    return 'o';
+  }
+  return null;
+}
+function fromStyle(t){
+  const s = t.replace(/\*[^*]*\*/g, '').trim();
+  if (/냥[.!?~…♡♪"”]*$/.test(s)) return 'o';
+  if (/(함장님|여보)/.test(s) || /(요|니다|세요|죠|에요|예요|래요|네요|게요|까요)[.!?~…♡♪"”)]*$/.test(s)) return 'h';
+  return null;
+}
+/* lines: 줄 배열 · narr: 서술자('j' | 'h') → 줄마다 null(서술 · 빈 줄 · 구분선) 또는 { who, text(이름표 뗀 것), tag } */
+function guess(lines, narr, keep){
+  narr = narr === 'h' ? 'h' : 'j';
+  let prev = null, prevSay = null;   // prev: 바로 위의 '내용 있는 줄' 종류
+  return (lines || []).map(raw => {
+    const t = String(raw == null ? '' : raw).trim();
+    if (!t) return null;
+    if (isStar(t)){ prev = t; prevSay = null; return null; }
+    if (isRule(t)){ prev = null; prevSay = null; return null; }
+    const tg = tagOf(t);
+    let who, text = t;
+    if (tg){ who = tg.who; if (!keep) text = tg.rest.trim(); }
+    else {
+      who = (prev && fromNarr(prev, narr)) || fromStyle(t) || (prevSay === 'o' ? 'o' : null) || narr;   // 희영은 말투 · 앞 서술 근거가 있어야 · 기타는 이어서 말한 것으로
+    }
+    prev = null; prevSay = who;
+    return { who, text, tag:tg ? tg.name : '' };
+  });
+}
+const COL = { light:{ j:'#1f3466', h:'#a8740c', o:'#8a8494' }, dark:{ j:'#9db6ea', h:'#e4c255', o:'#a39cad' } };
+function lum(hex){ const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim()); if (!m) return 1; const n = parseInt(m[1], 16); const f = c => { c /= 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }; return .2126 * f(n >> 16 & 255) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); }
+function color(who, dark, muted){ const c = COL[dark ? 'dark' : 'light']; return who === 'o' && muted ? muted : c[who] || c.j; }
+/* 편집: 한 줄의 이름표를 바꾼다 (who: 'j' | 'h' | 'o') */
+function retag(line, who){
+  const lead = (String(line).match(/^\s*/) || [''])[0], t = String(line).trim(), tg = tagOf(t);
+  const body = tg ? tg.rest : t;
+  return lead + (who === 'j' ? '재훈' : who === 'h' ? '희영' : (tg && tg.who === 'o' ? tg.name : '기타')) + ': ' + body;
+}
+/* 12/5 장면 구분선(---)을 항로마다 다른 글자 장식으로. 항로 문장(엠블럼) 문양을 따름 · 위에서부터 먼저 맞는 것 */
+const DIVS = [
+  [/주방|kitchen|식당/i, '⊹ ♨\uFE0E ⊹'], [/살림|장부|가계부/, '· ◎ ·'], [/무엇이든|무물/, '· ？ ·'],
+  [/가장 행복한 페이지|도서관|책갈피/, '— ❦ —'], [/크레센도|crescendo|발키리/i, '✦ ☾ ✦'], [/복숭아|도원|구미호/, '✿ ❀ ✿'],
+  [/0에서\s*1|주사위/, '· ⚂\uFE0E ·'], [/portus|자유항|항구/i, '～ ⚓\uFE0E ～'], [/수평선|horizon/i, '— ◠ —'],
+  [/첫 별빛|별빛/, '⋆ ✧ ⋆'], [/후광|반지|halo/i, '· ○ ·']
+];
+function divider(route){ const r = String(route || ''); for (const [re, g] of DIVS) if (re.test(r)) return g; return '✧ ✧ ✧'; }
+const isDivLine = t => /^-{3,}$/.test(String(t || '').trim());
+const api = { guess, color, lum, retag, tagOf, divider, isDivLine, NEXT:{ j:'h', h:'o', o:'j' } };
+if (typeof window !== 'undefined') window.CR_SPK = api;
+if (typeof module !== 'undefined') module.exports = api;
+})();
+/* ===== 대사 주인 끝 ===== */
+
+</script>
 <script>
 (function(){
   /* ================================================================
@@ -786,6 +887,8 @@
       if (String(x.psum || '').trim()) o.psum = String(x.psum).trim();
       if (!o.turns.length) o.turns = [cleanTurn({})];   // 글 없이 사진만 있어도 한 편으로
     }
+    if (x.spk === false) o.spk = false;            // 12/5 대사 색 나누기 끔
+    if (x.spkKeep === true) o.spkKeep = true;      // 12/5 이름표 그대로 보이기
     if (x.secret === true) o.secret = true;   // 비공개 일지: data.json에는 안 들어가고 비밀 파일로만 받아짐
     return o;
   }
@@ -985,16 +1088,31 @@
     if (text != null) n.textContent = text;
     return n;
   }
-  function renderProse(text, box){
+  // 12/5 대사 주인 색 (CR_SPK) · narr: 서술자('j' 재훈 · 'h' 희영) · src: { e, ti, f:'user'|'reply' } 이면 편집 모드에서 눌러서 고칠 수 있다
+  let SPK_CUR = { on:true, keep:false, route:'' };
+  function fixSpeaker(src, li, cur){
+    const t = src.e.turns[src.ti]; if (!t || !window.CR_SPK) return;
+    const lines = String(t[src.f] || '').replace(/\r/g, '').split('\n'); if (lines[li] == null) return;
+    const nx = CR_SPK.NEXT[cur] || 'j';
+    lines[li] = CR_SPK.retag(lines[li], nx); t[src.f] = lines.join('\n');
+    const y = window.scrollY; openReader(src.e.id); window.scrollTo(0, y);
+    persist('대사 주인을 ' + (nx === 'j' ? '재훈' : nx === 'h' ? '희영' : '기타') + '(으)로 바꿨어요');
+  }
+  function renderProse(text, box, narr, src){
     box.replaceChildren();
-    String(text || '').replace(/\r/g,'').split('\n').forEach(line => {
-      const t = line.trim();
-      if (!t) return;
+    const lines = String(text || '').replace(/\r/g,'').split('\n');
+    const G = window.CR_SPK ? CR_SPK.guess(lines, narr || 'j', SPK_CUR.keep) : [];
+    lines.forEach((line, i) => {
+      const t0 = line.trim();
+      if (!t0) return;
       const p = el('p');
-      if (isStarLine(t)){
-        p.textContent = t.slice(1, -1).trim();
+      if (window.CR_SPK && CR_SPK.isDivLine(t0)){ p.className = 'sp-div'; p.textContent = CR_SPK.divider(SPK_CUR.route); box.appendChild(p); return; }
+      if (isStarLine(t0)){
+        p.textContent = t0.slice(1, -1).trim();
       } else {
-        p.className = 'say';
+        const g = G[i], t = g ? g.text : t0;
+        p.className = 'say' + (g && SPK_CUR.on ? ' sp-' + g.who : '');
+        if (g && src && canEdit){ p.classList.add('sp-fix'); p.title = '눌러서 대사 주인 바꾸기 (재훈 → 희영 → 기타)'; p.addEventListener('click', () => fixSpeaker(src, i, g.who)); }
         t.split(/(\*[^*]+\*)/).forEach(part => {
           if (!part) return;
           if (/^\*[^*]+\*$/.test(part)) p.appendChild(el('em', null, part.slice(1, -1)));
@@ -1303,7 +1421,7 @@
     alts.forEach((a, i) => {
       const c = el('div', 'byway-card');
       c.appendChild(el('div', 'byway-name', a.label || '샛길 ' + (i + 1)));
-      if (a.user && a.user.trim()) c.appendChild(renderProse(a.user, el('div', 'prose byway-mine')));
+      if (a.user && a.user.trim()) c.appendChild(renderProse(a.user, el('div', 'prose byway-mine'), 'h'));
       const pr = P(a.reply);
       c.appendChild(renderProse(pr.body, el('div', 'prose')));
       if (pr.meta.heart) c.appendChild(el('p', 'byway-heart', pr.meta.heart));
@@ -1429,15 +1547,15 @@
     a.href = 'https://www.youtube.com/watch?v=' + id; a.target = '_blank'; a.rel = 'noopener';
     return a;
   }
-  function userBlock(t){
+  function userBlock(t, src){
     if (!t.user || !t.user.trim()) return null;
     if (t.showUser){
       const d = el('div', 'mine-open');
-      d.append(el('p', 'who', '내가 쓴 부분'), renderProse(t.user, el('div', 'prose')));
+      d.append(el('p', 'who', '내가 쓴 부분'), renderProse(t.user, el('div', 'prose'), 'h', src));
       return d;
     }
     const d = el('details', 'mine');
-    d.append(el('summary', null, '내가 쓴 부분 보기'), renderProse(t.user, el('div', 'prose')));
+    d.append(el('summary', null, '내가 쓴 부분 보기'), renderProse(t.user, el('div', 'prose'), 'h', src));
     return d;
   }
 
@@ -1445,6 +1563,7 @@
     const e = store.entries.find(x => x.id === id);
     if (!e){ showList(); return; }
     currentId = id;
+    SPK_CUR = { on:e.spk !== false, keep:e.spkKeep === true, route:e.route || '' };
     const inf = info(e);
     const nums = numbers();
     const all = ordered();
@@ -1479,9 +1598,9 @@
     box.className = single ? '' : 'turns-multi';
     e.turns.forEach((t, i) => {
       if (i > 0) box.appendChild(el('div', 'turn-sep', '✧ ✧ ✧'));
-      const u = userBlock(t); if (u) box.appendChild(u);
+      const u = userBlock(t, { e, ti:i, f:'user' }); if (u) box.appendChild(u);
       const { body, meta } = P(t.reply);
-      box.appendChild(renderProse(body, el('article', 'prose')));
+      box.appendChild(renderProse(body, el('article', 'prose'), 'j', { e, ti:i, f:'reply' }));
       FMT.toImgs(t.images).forEach(img => box.appendChild(figure(img, 'inline')));
       const av = altsView(t); if (av) box.appendChild(av);
       const rows = [];
@@ -1834,6 +1953,8 @@
     $('fPhotoSum').value = (e && e.psum) || '';
     phReset(e);
     $('fSecret').checked = e ? e.secret === true : preset.secret === true;
+    $('fSpk').checked = e ? e.spk !== false : true;
+    $('fSpkKeep').checked = e ? e.spkKeep === true : false;
     lastFocus = document.activeElement;
     $('sheet').hidden = false;
     $('sheet').querySelector('.panel').scrollTop = 0;
@@ -1874,6 +1995,8 @@
       store.entries.push(target);
     }
     if ($('fSecret').checked) target.secret = true; else delete target.secret;
+    if ($('fSpk').checked) delete target.spk; else target.spk = false;
+    if ($('fSpkKeep').checked) target.spkKeep = true; else delete target.spkKeep;
     // 사진: 저장소 안 파일 이름 그대로 남긴다 (https:// 주소도 가능)
     const praw = phLines();
     if (praw.length){ target.photos = praw; target.layout = $('fPhotoLayout').value; const ps = $('fPhotoSum').value.trim(); if (ps) target.psum = ps; else delete target.psum; }
@@ -1928,19 +2051,23 @@
              accent:resolveColor('var(--accent)', '#e9c46a'), blossom:'#f4b8c9', warn:'#ff8fa3',
              pinkBox:'#2e2230', pinkLine:'#5c4250' };
   }
-  function proseH(text, c){
+  function proseH(text, c, narr){
     let out = '';
-    String(text || '').replace(/\r/g,'').split('\n').forEach(line => {
-      const t = line.trim();
-      if (!t) return;
-      if (isStarLine(t)){
-        out += `<p style="margin:0 0 1em;">${escH(t.slice(1, -1).trim())}</p>`;
+    const lines = String(text || '').replace(/\r/g,'').split('\n');
+    const G = window.CR_SPK ? CR_SPK.guess(lines, narr || 'j', SPK_CUR.keep) : [];
+    lines.forEach((line, i) => {
+      const t0 = line.trim();
+      if (!t0) return;
+      if (window.CR_SPK && CR_SPK.isDivLine(t0)){ out += `<p style="margin:0 0 1em;text-align:center;color:${c.accent};letter-spacing:.3em;">${escH(CR_SPK.divider(SPK_CUR.route))}</p>`; return; }
+      if (isStarLine(t0)){
+        out += `<p style="margin:0 0 1em;">${escH(t0.slice(1, -1).trim())}</p>`;
       } else {
-        const inner = t.split(/(\*[^*]+\*)/).map(part => {
+        const g = G[i], t = g ? g.text : t0, col = g && SPK_CUR.on ? CR_SPK.color(g.who, true, c.muted) : '';
+        const inner = (col ? `<span style="color:${col};">` : '') + t.split(/(\*[^*]+\*)/).map(part => {
           if (!part) return '';
           if (/^\*[^*]+\*$/.test(part)) return `<span style="color:${c.muted};">${escH(part.slice(1, -1))}</span>`;
           return escH(part);
-        }).join('');
+        }).join('') + (col ? '</span>' : '');
         out += `<p style="margin:0 0 1em;padding-left:.85em;border-left:2px solid ${c.accent};">${inner}</p>`;
       }
     });
@@ -1985,11 +2112,11 @@
     if (!t.user || !t.user.trim()) return '';
     if (t.showUser){
       return `<div style="margin:0 0 26px;padding:16px 18px 2px;background:${c.pinkBox};border:1px solid ${c.pinkLine};border-radius:14px;">`
-        + `<div style="font-family:${PF.sans};font-size:12px;color:${c.blossom};margin:0 0 8px;">내가 쓴 부분</div>${proseH(t.user, c)}</div>`;
+        + `<div style="font-family:${PF.sans};font-size:12px;color:${c.blossom};margin:0 0 8px;">내가 쓴 부분</div>${proseH(t.user, c, 'h')}</div>`;
     }
     return `<details style="margin:0 0 26px;padding-left:14px;border-left:2px solid ${c.line};">`
       + `<summary style="cursor:pointer;font-family:${PF.sans};font-size:13px;color:${c.muted};">내가 쓴 부분 보기</summary>`
-      + `<div style="margin-top:12px;">${proseH(t.user, c)}</div></details>`;
+      + `<div style="margin-top:12px;">${proseH(t.user, c, 'h')}</div></details>`;
   }
   function postImgH(img, c, cover){
     return `<div style="margin:${cover ? '0 0 26px' : '24px 0'};"><img src="${escH(img.src)}" alt="${escH(img.cap || '삽화')}" style="display:block;max-width:100%;${cover ? 'width:100%;' : ''}height:auto;margin:0 auto;border:0;border-radius:12px;">`
@@ -2003,7 +2130,7 @@
         const pr = P(a.reply);
         return `<div style="margin-top:12px;padding:12px 14px 2px;border:1px dashed ${c.line};border-radius:10px;font-size:15px;">`
           + `<div style="font-family:${PF.sans};font-size:12px;color:${c.accent};margin:0 0 8px;">${escH(a.label || '샛길 ' + (i + 1))}</div>`
-          + (a.user && a.user.trim() ? `<div style="margin:0 0 10px;padding-left:10px;border-left:2px solid ${c.line};color:${c.muted};">${proseH(a.user, c)}</div>` : '')
+          + (a.user && a.user.trim() ? `<div style="margin:0 0 10px;padding-left:10px;border-left:2px solid ${c.line};color:${c.muted};">${proseH(a.user, c, 'h')}</div>` : '')
           + proseH(pr.body, c)
           + (pr.meta.heart ? `<div style="margin:4px 0 12px;font-family:${PF.hand};font-size:21px;color:${c.blossom};">${escH(pr.meta.heart)}</div>` : '')
           + `</div>`;
@@ -2231,18 +2358,27 @@
   const TD = 'padding:0;border:0;';
 
   // 대사 한 줄을 서식마다 다르게
-  function prose(text, P, say){
+  // 12/5 장면 구분선(---)은 항로마다 다른 글자 장식(CR_SPK.divider) · 대사 주인 색: narr = 서술자('j' 재훈 · 'h' 희영). 이름표(재훈: …)는 떼고, 색 나누기가 켜져 있으면 j 남색 · h 금색 · o 흐린 색
+  let SPK_O = { on:true, keep:false, route:'' };
+  function prose(text, P, say, narr){
     let out = '';
-    String(text || '').replace(/\r/g,'').split('\n').forEach(line => {
-      const t = line.trim();
-      if (!t) return;
-      if (isStarLine(t)){ out += `<p style="margin:0 0 1em;">${esc(t.slice(1, -1).trim())}</p>`; return; }
+    const lines = String(text || '').replace(/\r/g,'').split('\n');
+    const S = typeof window !== 'undefined' && window.CR_SPK, G = S ? S.guess(lines, narr || 'j', SPK_O.keep) : [];
+    const dark = S ? S.lum(P.ink) > 0.4 : false;
+    lines.forEach((line, i) => {
+      const t0 = line.trim();
+      if (!t0) return;
+      if (S && S.isDivLine(t0)){ out += `<p style="margin:0 0 1em;text-align:center;color:${P.accent};letter-spacing:.3em;">${esc(S.divider(SPK_O.route))}</p>`; return; }
+      if (isStarLine(t0)){ out += `<p style="margin:0 0 1em;">${esc(t0.slice(1, -1).trim())}</p>`; return; }
+      const g = G[i], t = g ? g.text : t0;
       const inner = t.split(/(\*[^*]+\*)/).map(part => {
         if (!part) return '';
         if (/^\*[^*]+\*$/.test(part)) return `<span style="color:${P.muted};">${esc(part.slice(1, -1))}</span>`;
         return esc(part);
       }).join('');
-      out += say(inner);
+      let h = say('\u0000');
+      const col = g && SPK_O.on ? S.color(g.who, dark || h.indexOf('#0b0c18') >= 0, P.muted) : '';
+      out += h.replace('\u0000', col ? `<span style="color:${col};">${inner}</span>` : inner);
     });
     return out;
   }
@@ -2287,7 +2423,7 @@
     const name = o.me || '내 메시지';
     const fold = o.fold === 'auto' ? t.showUser !== true : o.fold;
     const say = kind === 'letter' ? SAY.letter(P, true) : SAY[kind](P);
-    const box = (head) => `<div style="display:table;margin-left:auto;max-width:88%;text-align:left;padding:12px 16px 2px;background:${P.tint2};border-radius:${kind === 'letter' ? '14px 14px 4px 14px' : '10px'};">${head}${prose(t.user, P, say)}</div>`;
+    const box = (head) => `<div style="display:table;margin-left:auto;max-width:88%;text-align:left;padding:12px 16px 2px;background:${P.tint2};border-radius:${kind === 'letter' ? '14px 14px 4px 14px' : '10px'};">${head}${prose(t.user, P, say, 'h')}</div>`;
     if (fold){
       return `<details style="margin:0 0 24px;">`
         + `<summary style="cursor:pointer;text-align:right;font-family:${SN()};font-size:13px;color:${P.muted};">${esc(name)}의 말 보기</summary>`
@@ -2398,7 +2534,7 @@
       const pr = parse(a.reply);
       inner += `<div style="margin:${i ? 14 : 12}px 0 0;padding:12px 14px 2px;border:1px dashed ${P.line};border-radius:8px;font-size:15px;opacity:.9;">`
         + `<div style="font-family:${SN()};font-size:12px;color:${P.accent};margin:0 0 8px;">${esc(a.label || '샛길 ' + (i + 1))}</div>`
-        + (String(a.user || '').trim() ? `<div style="margin:0 0 10px;padding-left:10px;border-left:2px solid ${P.line};color:${P.muted};">${prose(a.user, P, sayFn)}</div>` : '')
+        + (String(a.user || '').trim() ? `<div style="margin:0 0 10px;padding-left:10px;border-left:2px solid ${P.line};color:${P.muted};">${prose(a.user, P, sayFn, 'h')}</div>` : '')
         + prose(pr.body, P, sayFn)
         + (pr.meta.heart ? `<div style="margin:4px 0 12px;font-family:${HD()};font-size:21px;line-height:1.4;color:${P.accent};">${esc(pr.meta.heart)}</div>` : '')
         + `</div>`;
@@ -3256,7 +3392,7 @@
   }
 
   const BUILDERS = { ledger:buildLedger, recipe:buildRecipe, qna:buildQna, library:buildLibrary, peach:buildPeach, letter:buildLetter, log:buildLog, score:buildScore, vow:buildVow, wuxia:buildWuxia, game:buildGame, stream:buildStream, request:buildRequest };
-  function build(data, o){ return (BUILDERS[o.style] || buildLetter)(data, o); }
+  function build(data, o){ SPK_O = { on:data.spk !== false && o.spk !== false, keep:!!(data.spkKeep || o.spkKeep), route:data.route || data.eyebrow || '' }; return (BUILDERS[o.style] || buildLetter)(data, o); }
     return { build, PALETTES, toImgs, ytId };
   })();
 
@@ -3315,7 +3451,8 @@
       me:LOG.me, partner:LOG.partner, ship:LOG.ship, captain:LOG.captain,
       no:numbers().get(e.id), dest:r.destination || LOG.destination, tags:'',
       turns:e.turns.map((t, i) => Object.assign({}, t, { images:(i === 0 && e.photos ? absImgs(e.photos) : []).concat(absImgs(t.images)) })),
-      yt:e.yt || '', cover:absImgs(e.cover), gallery:absImgs(e.gallery)
+      yt:e.yt || '', cover:absImgs(e.cover), gallery:absImgs(e.gallery),
+      spk:e.spk !== false, spkKeep:e.spkKeep === true, route:e.route || ''
     };
   }
   const fmtOpts = (style, extra) => Object.assign({ style, palette:palOf(style), font:'serif', fold:'auto', heart:true, stats:true, bgm:true, webfont:false, me:LOG.me }, extra || {});

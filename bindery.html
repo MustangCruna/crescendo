@@ -137,6 +137,7 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
     <label class="chk"><input type="checkbox" id="justify" checked>양쪽 정렬 (띄어쓰기 고르게)</label>
     <label class="chk"><input type="checkbox" id="quotes" checked>대사에 따옴표 붙이기</label>
     <label class="chk"><input type="checkbox" id="marks" checked>여백에 표시 (재훈 검정 · 희영 금색)</label>
+    <label class="chk"><input type="checkbox" id="spkColor">대사 색 나누기 (재훈 · 희영 · 기타 — 색은 아래 ‘재훈 대사 · 희영 대사 · 혼잣말’)</label>
     <label for="markShape">표시 모양</label>
     <select id="markShape"><option value="star">별</option><option value="ring">고리</option><option value="moon">초승달</option><option value="drop">물방울</option><option value="petal">꽃잎</option></select>
     <label class="chk"><input type="checkbox" id="pageno" checked>쪽 번호</label>
@@ -155,7 +156,7 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
       <label id="cBl">끝 바탕<input type="color" id="cB"></label>
       <label>지문<input type="color" id="cInk"></label>
       <label>재훈 대사<input type="color" id="cSay"></label>
-      <label>희영 말<input type="color" id="cSay2"></label>
+      <label>희영 대사<input type="color" id="cSay2"></label>
       <label>흐린 글<input type="color" id="cAside"></label>
     </div>
     <p class="hint" id="cWarn" role="status"></p>
@@ -174,6 +175,89 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
   <div id="out"></div>
 </section>
 </main>
+<script>
+/* ===== 대사 주인 (12/5) · CR_SPK — 항해일지(index) · 서식기 · 제본소 세 파일에 같은 내용으로 들어 있다. 고치면 셋 다 고칠 것 =====
+   대사 한 줄마다 j(재훈) · h(희영) · o(기타) 를 정한다. 순서:
+   ① 이름표: 줄 맨 앞 '재훈:' '희영:' '프라이드:' … (이름표는 지우고 색만 · keep 이면 남김)
+   ② 바로 앞 서술 줄의 주어: 그녀/희영/크루나 → h · 나/내가 → 서술자 · 그가/재훈/머스탱 → j · 아는 다른 이름 → o (뒤 문장부터 거꾸로)
+   ③ 말투: ~냥 → o(서윤) · ~요/~니다/함장님/여보 → h
+   ④ 바로 위가 '기타' 대사면 이어서 말한 것으로 (희영은 근거가 있을 때만)
+   ⑤ 끝까지 모르면 서술자 (AI 답변 = 재훈 · 내가 쓴 부분 = 희영)
+   항해일지 편집 모드에서 대사를 누르면 이름표가 본문에 써진다 → 그 뒤로는 ① 로 정해진다 */
+(function(){
+if (typeof window !== 'undefined' && window.CR_SPK) return;
+const J = /^(재훈|서재훈|머스탱|함장|함장님|mustang)$/i, HY = /^(희영|김희영|크루나|가이드|cruna)$/i;
+const STOP = /^(주의|참고|추신|ps|p\.s|bgm|요약|상황|시간|장소|일시|위치|속마음|날짜|기록|메모|tip|q|a|답|질문)$/i;
+const TAG = /^\s*([A-Za-z가-힣]{1,8})\s*[:：]\s*(\S[\s\S]*)$/;
+const OTHERS = '프라이드|도훈이?|서윤이?|방울이?|제이|지부장|아들|딸|아이|점원|사장님?|선생님?|의사|관장님?|부관|대원|병사|요원|직원|웨이터|할머니|할아버지|어머니|아버지|엄마|아빠|J|K';
+const SUBJ = new RegExp('(?<![가-힣A-Za-z])(그녀|김희영|희영|크루나|서재훈|재훈|머스탱|함장|' + OTHERS + '|그(?=[가는도])|나(?=[는도가])|내가)', 'g');
+const isStar = t => /^\*[^*]+\*$/.test(t);
+const isRule = t => /^-{3,}$/.test(t) || /^[✧✦*·\s]{3,}$/.test(t);
+const nameWho = n => J.test(n) ? 'j' : HY.test(n) ? 'h' : 'o';
+function tagOf(t){ const m = TAG.exec(t); if (!m || STOP.test(m[1])) return null; return { name:m[1], who:nameWho(m[1]), rest:m[2] }; }
+function fromNarr(line, narr){
+  const sents = line.replace(/^\*|\*$/g, '').split(/(?<=[.!?…。])\s+/).filter(Boolean);
+  for (let i = sents.length - 1; i >= 0; i--){
+    let last = null, m; SUBJ.lastIndex = 0;
+    while ((m = SUBJ.exec(sents[i]))) last = m[1];
+    if (!last) continue;
+    if (/^(그녀|김희영|희영|크루나)$/.test(last)) return 'h';
+    if (/^(서재훈|재훈|머스탱|함장|그)$/.test(last)) return 'j';
+    if (/^(나|내가)$/.test(last)) return narr;
+    return 'o';
+  }
+  return null;
+}
+function fromStyle(t){
+  const s = t.replace(/\*[^*]*\*/g, '').trim();
+  if (/냥[.!?~…♡♪"”]*$/.test(s)) return 'o';
+  if (/(함장님|여보)/.test(s) || /(요|니다|세요|죠|에요|예요|래요|네요|게요|까요)[.!?~…♡♪"”)]*$/.test(s)) return 'h';
+  return null;
+}
+/* lines: 줄 배열 · narr: 서술자('j' | 'h') → 줄마다 null(서술 · 빈 줄 · 구분선) 또는 { who, text(이름표 뗀 것), tag } */
+function guess(lines, narr, keep){
+  narr = narr === 'h' ? 'h' : 'j';
+  let prev = null, prevSay = null;   // prev: 바로 위의 '내용 있는 줄' 종류
+  return (lines || []).map(raw => {
+    const t = String(raw == null ? '' : raw).trim();
+    if (!t) return null;
+    if (isStar(t)){ prev = t; prevSay = null; return null; }
+    if (isRule(t)){ prev = null; prevSay = null; return null; }
+    const tg = tagOf(t);
+    let who, text = t;
+    if (tg){ who = tg.who; if (!keep) text = tg.rest.trim(); }
+    else {
+      who = (prev && fromNarr(prev, narr)) || fromStyle(t) || (prevSay === 'o' ? 'o' : null) || narr;   // 희영은 말투 · 앞 서술 근거가 있어야 · 기타는 이어서 말한 것으로
+    }
+    prev = null; prevSay = who;
+    return { who, text, tag:tg ? tg.name : '' };
+  });
+}
+const COL = { light:{ j:'#1f3466', h:'#a8740c', o:'#8a8494' }, dark:{ j:'#9db6ea', h:'#e4c255', o:'#a39cad' } };
+function lum(hex){ const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim()); if (!m) return 1; const n = parseInt(m[1], 16); const f = c => { c /= 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }; return .2126 * f(n >> 16 & 255) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); }
+function color(who, dark, muted){ const c = COL[dark ? 'dark' : 'light']; return who === 'o' && muted ? muted : c[who] || c.j; }
+/* 편집: 한 줄의 이름표를 바꾼다 (who: 'j' | 'h' | 'o') */
+function retag(line, who){
+  const lead = (String(line).match(/^\s*/) || [''])[0], t = String(line).trim(), tg = tagOf(t);
+  const body = tg ? tg.rest : t;
+  return lead + (who === 'j' ? '재훈' : who === 'h' ? '희영' : (tg && tg.who === 'o' ? tg.name : '기타')) + ': ' + body;
+}
+/* 12/5 장면 구분선(---)을 항로마다 다른 글자 장식으로. 항로 문장(엠블럼) 문양을 따름 · 위에서부터 먼저 맞는 것 */
+const DIVS = [
+  [/주방|kitchen|식당/i, '⊹ ♨\uFE0E ⊹'], [/살림|장부|가계부/, '· ◎ ·'], [/무엇이든|무물/, '· ？ ·'],
+  [/가장 행복한 페이지|도서관|책갈피/, '— ❦ —'], [/크레센도|crescendo|발키리/i, '✦ ☾ ✦'], [/복숭아|도원|구미호/, '✿ ❀ ✿'],
+  [/0에서\s*1|주사위/, '· ⚂\uFE0E ·'], [/portus|자유항|항구/i, '～ ⚓\uFE0E ～'], [/수평선|horizon/i, '— ◠ —'],
+  [/첫 별빛|별빛/, '⋆ ✧ ⋆'], [/후광|반지|halo/i, '· ○ ·']
+];
+function divider(route){ const r = String(route || ''); for (const [re, g] of DIVS) if (re.test(r)) return g; return '✧ ✧ ✧'; }
+const isDivLine = t => /^-{3,}$/.test(String(t || '').trim());
+const api = { guess, color, lum, retag, tagOf, divider, isDivLine, NEXT:{ j:'h', h:'o', o:'j' } };
+if (typeof window !== 'undefined') window.CR_SPK = api;
+if (typeof module !== 'undefined') module.exports = api;
+})();
+/* ===== 대사 주인 끝 ===== */
+
+</script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -201,7 +285,7 @@ const COLOR_IDS = ['cA','cB','cInk','cSay','cSay2','cAside'];
 // 사랑색 OOC가 나온 방마다 여기에 프리셋을 더한다 (모양: star ring moon drop petal)
 const SEED_PALS = [{ name:'크레센도 · 복숭아숲빛', theme:'dye', markShape:'star', cA:'#f9e8e1', cB:'#eeefe5', cInk:'#4a3f37', cSay:'#2e3a4f', cSay2:'#8c5e28', cAside:'#90735d' }];
 const RANGES = ['fs','lh','tr','pg','mg','bgA'];
-const CHECKS = ['cover','indent','justify','quotes','marks','pageno','head','notes','withUser','ills'];
+const CHECKS = ['cover','indent','justify','quotes','marks','pageno','head','notes','withUser','ills','spkColor'];
 const store = { get(k, d){ try{ const v = localStorage.getItem('jebon-' + k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem('jebon-' + k, JSON.stringify(v)); }catch(e){} } };
 
 function addFont(f, n, first){
@@ -308,12 +392,18 @@ function fixStars(lines){
 }
 // "해결편"처럼 이름만 있는 짧은 희영 턴은 장 제목으로 쓴다
 const isLabel = s => { const t = String(s || '').trim(); return t && t.length <= 16 && !/\n/.test(t) && !/[*.!?…~"“”'‘’]/.test(t); };
-function readBody(lines, who){
+// 12/5 대사 주인 (CR_SPK): 줄마다 재훈(say) · 희영(say2) · 기타(sayo). 이름표(재훈: …)는 뗀다.
+//  여백 표시(별)는 늘 이 주인을 따르고, 글자색은 '대사 색 나누기'를 켰을 때만 나뉜다 (끄면 책처럼 한 색)
+//  일지에 대사 색 나누기를 꺼 둔 경우(e.spk === false)는 예전처럼: 내가 쓴 부분 = 희영 · AI 답변 = 재훈
+function readBody(lines, who, opt){
+  opt = opt || {};
   const sayK = who === 'pc' ? 'say2' : 'say';
   if (who === 'pc') lines = fixStars(lines);
+  const G = window.CR_SPK && opt.spk !== false ? CR_SPK.guess(lines.map(l => String(l).replace(/\*\*([^*]+)\*\*/g, '$1')), who === 'pc' ? 'h' : 'j', opt.keep) : [];
+  const KEY = { j:'say', h:'say2', o:'sayo' };
   const out = [];
   let nextCand = false;
-  lines.forEach(l => {
+  lines.forEach((l, li) => {
     let t = l.trim(); if (!t) return;
     const im = t.match(ILL_RE);
     if (im){ out.push({ type:'ill', cap:(im[1] || '').trim() }); nextCand = true; return; }
@@ -323,10 +413,11 @@ function readBody(lines, who){
     if (isStar(t)) segs = [{ t:t.slice(1, -1).trim(), k:'narr' }];
     else {
       segs = [];
-      t.split(/(\*[^*]+\*)/).forEach(part => {
+      const g = G[li], k = g ? KEY[g.who] : sayK;
+      (g ? g.text : t).split(/(\*[^*]+\*)/).forEach(part => {
         if (!part.trim()) return;
         if (isStar(part)) segs.push({ t:part.slice(1, -1).trim(), k:'aside' });
-        else segs.push({ t:part.replace(/\*/g, '').trim(), k:sayK });
+        else segs.push({ t:part.replace(/\*/g, '').trim(), k });
       });
     }
     if (!segs.length) return;
@@ -336,19 +427,24 @@ function readBody(lines, who){
 }
 const turnsOf = e => { let t = e.turns; if (typeof t === 'string'){ try{ t = JSON.parse(t); }catch(x){ t = []; } } return Array.isArray(t) ? t : []; };
 const absImg = s => /^(https?:|data:|blob:)/i.test(s) ? s : 'https://mustangcruna.github.io/crescendo/' + String(s).replace(/^\.?\//, '');
+// 12/5 장면 구분선: 항로마다 다른 글자 장식 (붙여넣기는 예전처럼 ◇) · 세로쓰기는 가운데 한 글자만
+let DIV_GLYPH = '◇';
+const divMid = () => { const g = DIV_GLYPH.replace(/\uFE0E/g, '').split(/\s+/).filter(Boolean); return g[Math.floor(g.length / 2)] || '◇'; };
 function getDoc(o){
+  DIV_GLYPH = '◇';
   let blocks = [], meta = { when:'', place:'', summary:'', stats:[] }, fallbackTitle = '';
   if (o.srcMode === 'file'){
     const e = entries[+$('entry').value];
     if (!e) return null;
+    if (window.CR_SPK) DIV_GLYPH = CR_SPK.divider(e.route);
     turnsOf(e).forEach((t, ti) => {
       const start = blocks.length;
       if (o.withUser && t.showUser && t.user && t.user.trim()){
         if (isLabel(t.user)) blocks.push({ type:'head', t:t.user.trim(), cand:true });
-        else blocks.push(...readBody(String(t.user).replace(/\r/g, '').split('\n'), 'pc'));
+        else blocks.push(...readBody(String(t.user).replace(/\r/g, '').split('\n'), 'pc', { spk:e.spk !== false, keep:e.spkKeep === true }));
       }
       const sp = splitText(t.reply);
-      blocks.push(...readBody(sp.body));
+      blocks.push(...readBody(sp.body, 'npc', { spk:e.spk !== false, keep:e.spkKeep === true }));
       (Array.isArray(t.images) ? t.images : []).forEach(im => { if (im && im.src) blocks.push({ type:'ill', src:absImg(im.src), cap:im.cap || '' }); });
       const m = readMeta(sp.meta);
       if (!meta.when && m.when){ meta.when = m.when; meta.place = m.place; meta.summary = m.summary; }
@@ -379,7 +475,7 @@ function charsOf(segs, o, vertical){
   const out = [];
   segs.forEach((s, i) => {
     let t = s.t;
-    if ((s.k === 'say' || s.k === 'say2') && o.quotes && !/^["“'‘「『(]/.test(t)) t = vertical ? '「' + t + '」' : '“' + t + '”';
+    if ((s.k === 'say' || s.k === 'say2' || s.k === 'sayo') && o.quotes && !/^["“'‘「『(]/.test(t)) t = vertical ? '「' + t + '」' : '“' + t + '”';
     if (i > 0) out.push({ c:' ', k:s.k });
     for (const c of t) out.push({ c, k:s.k });
   });
@@ -431,7 +527,7 @@ function makeItems(doc, o, L){
     if (b.type === 'ill'){ if (o.ills) items.push({ t:'ill', h:0, ill:b }); return; }
     if (b.type === 'div'){ items.push({ t:'div', h:L.pitch * 1.6 }); return; }
     if (b.type === 'head'){ items.push({ t:'div', h:L.pitch * 1.2 }); addPara([...b.t].map(c => ({ c, k:'aside' })), true, { noIndent:true, center:true }); return; }
-    const sayseg = b.segs.find(s => s.k === 'say' || s.k === 'say2');
+    const sayseg = b.segs.find(s => s.k === 'say' || s.k === 'say2' || s.k === 'sayo');
     addPara(charsOf(b.segs, o, L.vertical), b.cand, { mark:sayseg ? sayseg.k : null, noIndent:!!sayseg && b.segs[0].k !== 'narr' });
   });
   if (o.notes && doc.meta.stats.length){
@@ -518,7 +614,7 @@ function drawChar(ctx, c, x, y, a, fs, vertical){
 // 양쪽 정렬: 남는 자리를 띄어쓰기 2, 글자 사이 1의 비율로 고르게 나누고, 넘치는 줄은 같은 방식으로 살짝 당긴다
 function drawLine(ctx, ln, o, L, x, y, opt){
   const fs = opt && opt.fs || L.fs, adv = opt && opt.adv || L.adv, len = opt && opt.len || L.len;
-  const col = { narr:o.cInk, say:o.cSay, say2:o.cSay2, aside:o.cAside };
+  const col = { narr:o.cInk, say:o.cSay, say2:o.spkColor ? o.cSay2 : o.cSay, sayo:o.spkColor ? o.cAside : o.cSay, aside:o.cAside };   // 12/5 색 나누기 끄면 대사는 한 색
   const nat = ln.chars.reduce((s, ch) => s + adv(ch.c), 0);
   let extraSp = 0, extraCh = 0;
   const room = len - ln.indent - nat;
@@ -616,17 +712,17 @@ function drawPage(ctx, P, scale, ox){
     const it = book.items[e.i], pos = e.pos + off;
     if (it.t === 'div'){
       ctx.fillStyle = o.cAside; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = fontStr(o, fs * 0.7);
-      if (L.vertical) ctx.fillText('◇', L.area.x + L.area.w - pos - it.h / 2, L.area.y + L.area.h / 2);
-      else ctx.fillText('◇', W / 2, L.area.y + pos + it.h / 2);
+      if (L.vertical) ctx.fillText(divMid(), L.area.x + L.area.w - pos - it.h / 2, L.area.y + L.area.h / 2);
+      else ctx.fillText(DIV_GLYPH, W / 2, L.area.y + pos + it.h / 2);
       ctx.font = fontStr(o, fs); return;
     }
     if (L.vertical){
       const cx = L.area.x + L.area.w - pos - L.pitch / 2;
-      if (it.mark && o.marks) drawMark(ctx, o.markShape, cx, L.area.y - fs * 0.85, fs * 0.2, markColor(it.mark, o));
+      if (it.mark && it.mark !== 'sayo' && o.marks) drawMark(ctx, o.markShape, cx, L.area.y - fs * 0.85, fs * 0.2, markColor(it.mark, o));
       drawLine(ctx, it.line, o, L, cx, L.area.y, { center:it.center });
     } else {
       const cy = L.area.y + pos + L.pitch / 2;
-      if (it.mark && o.marks) drawMark(ctx, o.markShape, L.area.x - fs * 0.95, cy, fs * 0.2, markColor(it.mark, o));
+      if (it.mark && it.mark !== 'sayo' && o.marks) drawMark(ctx, o.markShape, L.area.x - fs * 0.95, cy, fs * 0.2, markColor(it.mark, o));
       drawLine(ctx, it.line, o, L, L.area.x, cy, { center:it.center });
     }
     ctx.font = fontStr(o, fs);
