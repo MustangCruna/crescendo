@@ -2746,7 +2746,9 @@
     },
     {
       "id": "734ebaef-73ac-48c5-b4fb-12d36b1f2020",
-      "added": 1796480562783,
+      "title": "연말정산_도서관장의 남편(영수증)",
+      "route": "가장 행복한 페이지",
+      "voyage": "가벼운 염장기록_관장희영",
       "turns": [
         {
           "user": "",
@@ -2756,10 +2758,8 @@
           "alts": []
         }
       ],
-      "title": "",
-      "route": "",
-      "voyage": "",
-      "yt": "",
+      "added": 1796480562783,
+      "yt": "https://youtu.be/kfmMFOPOuUQ?si=5STVduS3tQiaR9ME",
       "cover": [],
       "gallery": [],
       "photos": [
@@ -2770,6 +2770,32 @@
       ],
       "layout": "scroll",
       "psum": "연말정산(재훈이만) OOC"
+    },
+    {
+      "id": "86ebbea1-d5e1-4f9f-8126-3fb9192cb8e2",
+      "added": 1796483319478,
+      "turns": [
+        {
+          "user": "",
+          "showUser": false,
+          "reply": "",
+          "images": [],
+          "alts": []
+        }
+      ],
+      "title": "연말결산_여우의서방님편(통장편)",
+      "route": "복숭아 한 알의 영원",
+      "voyage": "가벼운 염장기록_여우희영",
+      "yt": "https://youtu.be/Zb2d-pCcihM?si=fK33ykNZvq5O3I1A",
+      "cover": [],
+      "gallery": [],
+      "photos": [
+        {
+          "src": "img/ooc/20261206-a75wud/01.webp",
+          "cap": ""
+        }
+      ],
+      "layout": "scroll"
     }
   ],
   "routes": {
