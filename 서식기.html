@@ -242,7 +242,8 @@
    ② 바로 앞 서술 줄의 주어(소유격 '그녀의 ○○에'는 빼고): 그녀/희영/크루나 → h · 나/내가 → 서술자 · 그가/재훈/머스탱 → j · 아는 다른 이름 → o (뒤 문장부터 거꾸로)
    ③ 말투: ~냥 → o(서윤) · ~요/~니다/함장님 → h ('여보'는 둘 다 써서 안 봄)
    ④ 바로 위가 '기타' 대사면 이어서 말한 것으로 (희영은 근거가 있을 때만)
-   ⑤ 끝까지 모르면 서술자 (AI 답변 = 재훈 · 내가 쓴 부분 = 희영)
+   ⑤ 희영으로 잡혔는데 반말이면 재훈 (희영은 재훈에게 존댓말)
+   ⑥ 끝까지 모르면 서술자 (AI 답변 = 재훈 · 내가 쓴 부분 = 희영)
    항해일지 편집 모드에서 대사를 누르면 이름표가 본문에 써진다 → 그 뒤로는 ① 로 정해진다 */
 (function(){
 if (typeof window !== 'undefined' && window.CR_SPK) return;
@@ -253,6 +254,23 @@ const OTHERS = '프라이드|도훈이?|서윤이?|방울이?|제이|지부장|�
 const SUBJ = new RegExp('(?<![가-힣A-Za-z])(그녀|김희영|희영|크루나|서재훈|재훈|머스탱|함장|' + OTHERS + '|그(?=[가는도])|나(?=[는도가])|내가)', 'g');
 const isStar = t => /^\*[^*]+\*$/.test(t);
 const isRule = t => /^-{3,}$/.test(t) || /^[✧✦*·\s]{3,}$/.test(t);
+/* 12/6 AI가 그려 준 HTML 카드(탑승권 · 상태창 등): 한 줄짜리 <div …>…</div> 는 글자로 바꾸지 않고 카드로 살린다.
+   script · 이벤트(on…) · javascript: 주소 · 바깥 그림(url()) 은 지운다 */
+const isHtml = t => /^<(div|table|section|figure|article|aside|center)\b[^>]*>[\s\S]*<\/\1>\s*$/i.test(String(t || '').trim());
+function cleanHtml(src){
+  try {
+    const d = new DOMParser().parseFromString('<div>' + src + '</div>', 'text/html'), root = d.body.firstElementChild;
+    root.querySelectorAll('script,style,iframe,object,embed,link,meta,base,form,input,button,textarea,select,frame,frameset,audio,video,source,track,foreignObject').forEach(n => n.remove());
+    root.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => {
+      const k = a.name.toLowerCase(), v = a.value;
+      if (k.startsWith('on') || k === 'srcdoc' || k === 'formaction') n.removeAttribute(a.name);
+      else if (/^(href|src|xlink:href|action|poster)$/.test(k) && /^\s*(javascript|vbscript|data):/i.test(v)) n.removeAttribute(a.name);
+      else if (k === 'style') n.setAttribute('style', v.replace(/url\s*\([^)]*\)/gi, 'none').replace(/expression\s*\(/gi, '(').replace(/@import/gi, ''));
+    }));
+    root.querySelectorAll('a[href]').forEach(a => { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); });
+    return root.innerHTML;
+  } catch (e) { return String(src).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]); }
+}
 const nameWho = n => J.test(n) ? 'j' : HY.test(n) ? 'h' : 'o';
 function tagOf(t){ const m = TAG.exec(t); if (!m || STOP.test(m[1])) return null; return { name:m[1], who:nameWho(m[1]), rest:m[2] }; }
 function fromNarr(line, narr){
@@ -262,7 +280,9 @@ function fromNarr(line, narr){
     let last = null, m; SUBJ.lastIndex = 0;
     while ((m = SUBJ.exec(sents[i]))){
       const after = sents[i].slice(m.index + m[1].length);
-      if (/^의\s/.test(after) && !/^의\s+[가-힣A-Za-z]+(이|가|은|는)(?![가-힣])/.test(after)) continue;
+      // 12/6 조사가 붙어야 주어로 센다 ('그녀 콧등에' · '그녀 쪽으로'는 빼고) · '그녀의 손가락이'처럼 주어를 꾸미는 소유격은 센다
+      const subj = /^(나|그)$/.test(m[1]) || m[1] === '내가' || /^(이|가|은|는|도|께서|이가|이는|이도)(?![가-힣])/.test(after) || /^의\s+[가-힣A-Za-z]+(이|가|은|는)(?![가-힣])/.test(after);
+      if (!subj) continue;
       last = m[1];
     }
     if (!last) continue;
@@ -273,6 +293,7 @@ function fromNarr(line, narr){
   }
   return null;
 }
+const isBanmal = t => { const s = t.replace(/\*[^*]*\*/g, '').trim().replace(/[.!?~…♡♪"”)\s—-]+$/, ''); return !/요$/.test(s) && /(냐|니|래|어|아|야|지|군|걸|까|자|게|라|해|봐|줘|와|잖아|거든|는데|마)$/.test(s); };
 function fromStyle(t){
   const s = t.replace(/\*[^*]*\*/g, '').trim();
   if (/냥[.!?~…♡♪"”]*$/.test(s)) return 'o';
@@ -287,12 +308,13 @@ function guess(lines, narr, keep){
     const t = String(raw == null ? '' : raw).trim();
     if (!t) return null;
     if (isStar(t)){ prev = t; prevSay = null; return null; }
-    if (isRule(t)){ prev = null; prevSay = null; return null; }
+    if (isRule(t) || isHtml(t)){ prev = null; prevSay = null; return null; }
     const tg = tagOf(t);
     let who, text = t;
     if (tg){ who = tg.who; if (!keep) text = tg.rest.trim(); }
     else {
-      who = (prev && fromNarr(prev, narr)) || fromStyle(t) || (prevSay === 'o' ? 'o' : null) || narr;   // 희영은 말투 · 앞 서술 근거가 있어야 · 기타는 이어서 말한 것으로
+      who = (prev && fromNarr(prev, narr)) || fromStyle(t) || (prevSay === 'o' ? 'o' : null) || narr;
+      if (who === 'h' && isBanmal(t) && fromStyle(t) !== 'h') who = 'j';   // 12/6 희영은 재훈에게 존댓말 → 반말 대사는 재훈 쪽으로   // 희영은 말투 · 앞 서술 근거가 있어야 · 기타는 이어서 말한 것으로
     }
     prev = null; prevSay = who;
     return { who, text, tag:tg ? tg.name : '' };
@@ -316,7 +338,7 @@ const DIVS = [
 ];
 function divider(route){ const r = String(route || ''); for (const [re, g] of DIVS) if (re.test(r)) return g; return '✧ ✧ ✧'; }
 const isDivLine = t => /^-{3,}$/.test(String(t || '').trim());
-const api = { guess, color, lum, retag, tagOf, divider, isDivLine, NEXT:{ j:'h', h:'o', o:'j' } };
+const api = { guess, color, lum, retag, tagOf, divider, isDivLine, isHtml, cleanHtml, NEXT:{ j:'h', h:'o', o:'j' } };
 if (typeof window !== 'undefined') window.CR_SPK = api;
 if (typeof module !== 'undefined') module.exports = api;
 })();
@@ -335,6 +357,11 @@ if (typeof module !== 'undefined') module.exports = api;
     { id:'jade',    name:'비취 누각', paper:'#10211c', ink:'#ebf0e6', muted:'#94aa9f', line:'#2d4a40', accent:'#d9b25a', tint:'#172e27', tint2:'#1d2d33', bar:'#284036', warn:'#e9826b' },
     { id:'hanji',   name:'한지 서책', paper:'#f4efe4', ink:'#2b2622', muted:'#81776b', line:'#ddd2bf', accent:'#9e2b25', tint:'#ebe3d3', tint2:'#efe6dc', bar:'#d8cdb9', warn:'#9e2b25' },
     { id:'onair',   name:'온에어',   paper:'#13152b', ink:'#eceaf6', muted:'#9a9cc2', line:'#2e3258', accent:'#b79cff', tint:'#1b1e3b', tint2:'#232043', bar:'#2b2f54', warn:'#ff6b8a' },
+    { id:'noel',    name:'사일런트 노엘', paper:'#0f1d26', ink:'#e6eef2', muted:'#8fb0bd', line:'#2a4652', accent:'#c9a84c', tint:'#16303c', tint2:'#1b2a3a', bar:'#264350', warn:'#ff8fa3' },
+    { id:'xsilver', name:'눈꽃 은빛',   paper:'#f7f9fc', ink:'#25304a', muted:'#7c879d', line:'#d9e1ed', accent:'#5574ad', tint:'#eaf0f8', tint2:'#eef0f7', bar:'#d4ddea', warn:'#c0456a' },
+    { id:'xgold',   name:'샴페인 골드', paper:'#fcf8f0', ink:'#3a3226', muted:'#8c806b', line:'#ece2cf', accent:'#b38a2c', tint:'#f5eddd', tint2:'#f3ede8', bar:'#e6dac2', warn:'#b8504a' },
+    { id:'xplum',   name:'겨울밤 플럼', paper:'#1f1a2c', ink:'#efe9f5', muted:'#a99fbd', line:'#3b3452', accent:'#e3c47c', tint:'#2a243d', tint2:'#302941', bar:'#3d3554', warn:'#ff8fb0' },
+    { id:'xfrost',  name:'서리 라벤더', paper:'#f8f6fc', ink:'#2f2a42', muted:'#857e98', line:'#e3ddef', accent:'#8668bd', tint:'#efeaf8', tint2:'#ece9f6', bar:'#ddd5ec', warn:'#c0456a' },
     { id:'manila',  name:'마닐라 서류철', paper:'#ece3cf', ink:'#2a241c', muted:'#6f6450', line:'#cdbf9f', accent:'#8c1c1c', tint:'#e3d8c0', tint2:'#e8dfcd', bar:'#d5c8a8', warn:'#8c1c1c' },
     { id:'noir',    name:'느와르',   paper:'#171615', ink:'#e6e1d8', muted:'#9b948a', line:'#3a3633', accent:'#c9a24a', tint:'#211f1d', tint2:'#272421', bar:'#302d2a', warn:'#d0544b' },
     { id:'peach',   name:'도원 복숭아', paper:'#fff4f0', ink:'#3b2828', muted:'#8d6f69', line:'#f1d5cc', accent:'#e2786a', tint:'#fde4dc', tint2:'#f3eef0', bar:'#f3d6cd', warn:'#b8323f' },
@@ -395,13 +422,17 @@ if (typeof module !== 'undefined') module.exports = api;
   };
   const isStarLine = s => /^\*[^*]+\*$/.test(s);
   const isBgm = s => isStarLine(s) && / [-–—] /.test(s);
+  // 12/6 날짜 다음 칸이 '오전' · '02:17' 같은 때면 날짜에 붙인다 · 요약 칸 중 '이름: 숫자'는 수치로 옮긴다
+  const TIME_RE = /^(오전|오후|새벽|아침|낮|점심|저녁|밤|심야|자정|정오|\d{1,2}:\d{2})/;
+  const fixWhen = parts => (parts[1] && TIME_RE.test(parts[1]) && !/\d{1,2}:\d{2}|오전|오후|새벽|아침|저녁|밤/.test(parts[0])) ? [parts[0] + ' ' + parts[1]].concat(parts.slice(2)) : parts;
+  const metaTail = (tail, meta) => tail.filter(p => { const c = p.indexOf(':'); if (c > 0 && c < 25 && /\d/.test(p.slice(c + 1))){ meta.stats.push({ label:p.slice(0, c).trim(), value:p.slice(c + 1).trim() }); return false; } return true; });
   function splitTop(s){
     const out = []; let depth = 0, cur = '';
     for (let i = 0; i < s.length; i++){
       const ch = s[i];
       if ('([（'.includes(ch)) depth++;
       else if (')]）'.includes(ch)) depth = Math.max(0, depth - 1);
-      if (depth === 0 && s.startsWith(' / ', i)){ out.push(cur); cur = ''; i += 2; continue; }
+      if (depth === 0 && (s.startsWith(' / ', i) || s.startsWith(' & ', i))){ out.push(cur); cur = ''; i += 2; continue; }   // 12/6 '수치 & 폭주 예정'도 나눈다
       cur += ch;
     }
     out.push(cur);
@@ -423,15 +454,16 @@ if (typeof module !== 'undefined') module.exports = api;
       while (i > 0){ const t = lines[i-1].trim(); if (t === '' || isBracket(t) || isBgm(t)) i--; else break; }
       bodyLines = lines.slice(0, i); metaLines = lines.slice(i);
     }
-    const meta = { heart:'', heartLabel:'', when:'', place:'', summary:'', stats:[], bgm:'', extra:[] };
+    const meta = { heart:'', heartLabel:'', when:'', place:'', summary:'', stats:[], bgm:'', extra:[], term:'' };
     metaLines.forEach(l => {
       const t = unwrapMeta(l);
       if (!t) return;
+      if (/^〔[\s\S]*〕$/.test(t)){ meta.term = t.slice(1, -1).trim(); return; }   // 12/6 〔노엘·12/24 오전·47:54·…〕 체류 단말기
       if (isBracket(t)){
         const inner = t.slice(1, -1).trim();
-        if (!meta.when && /\d{4}[-.\/]\d{1,2}[-.\/]\d{1,2}/.test(inner)){
-          const parts = splitMeta(inner);
-          meta.when = parts[0] || ''; meta.place = parts[1] || ''; meta.summary = parts.slice(2).join(' / ');
+        if (!meta.when && (/\d{4}[-.\/]\d{1,2}[-.\/]\d{1,2}/.test(inner) || /^\d{1,2}월\s*\d{1,2}일/.test(inner))){   // 12/6 '12월 24일 / 오전 / …' 도 날짜 줄
+          const parts = fixWhen(splitMeta(inner));
+          meta.when = parts[0] || ''; meta.place = parts[1] || ''; meta.summary = metaTail(parts.slice(2), meta).join(' / ');
           return;
         }
         const whole = labelSplit(inner);
@@ -463,6 +495,7 @@ if (typeof module !== 'undefined') module.exports = api;
     lines.forEach((line, i) => {
       const t0 = line.trim();
       if (!t0) return;
+      if (S && S.isHtml(t0)){ out += `<div style="margin:0 0 1.2em;">${S.cleanHtml(t0)}</div>`; return; }
       if (S && S.isDivLine(t0)){ out += `<p style="margin:0 0 1em;text-align:center;color:${P.accent};letter-spacing:.3em;">${esc(S.divider(SPK_O.route))}</p>`; return; }
       if (isStarLine(t0)){ out += `<p style="margin:0 0 1em;">${esc(t0.slice(1, -1).trim())}</p>`; return; }
       const g = G[i], t = g ? g.text : t0;
@@ -483,6 +516,8 @@ if (typeof module !== 'undefined') module.exports = api;
     score:(P) => s => `<p style="margin:0 0 1em;padding-left:1.5em;text-indent:-1.5em;"><span style="display:inline-block;width:1.5em;text-indent:0;color:${P.accent};">♪</span>${s}</p>`,
     vow:(P) => s => `<p style="margin:0 0 1em;padding:0 .4em;"><span style="color:${P.accent};font-family:${SR()};">“</span>${s}<span style="color:${P.accent};font-family:${SR()};">”</span></p>`,
     wuxia:(P) => s => `<p style="margin:0 0 1em;"><span style="color:${P.accent};">「</span>${s}<span style="color:${P.accent};">」</span></p>`,
+    xmas:(P) => s => `<p style="margin:0 0 1em;padding-left:1.3em;text-indent:-1.3em;"><span style="display:inline-block;width:1.3em;text-indent:0;color:${P.accent};">✧</span>${s}</p>`,
+    noel:(P) => s => `<p style="margin:0 0 1em;padding:1px 0 1px 14px;border-left:1px solid ${P.accent};">${s}</p>`,
     stream:(P) => s => `<p style="margin:0 0 1em;text-align:center;"><span style="display:inline-block;max-width:100%;padding:6px 14px;background:#0b0c18;color:#ffffff;border-radius:6px;text-align:left;">${s}</span></p>`,
     request:(P) => s => `<p style="margin:0 0 1em;padding-left:1.3em;text-indent:-1.3em;"><span style="display:inline-block;width:1.3em;text-indent:0;color:${P.accent};">▸</span>${s}</p>`,
     library:(P) => s => `<p style="margin:0 0 1em;padding-left:1.4em;text-indent:-1.4em;"><span style="display:inline-block;width:1.4em;text-indent:0;color:${P.accent};">—</span>${s}</p>`,
@@ -1526,7 +1561,107 @@ if (typeof module !== 'undefined') module.exports = api;
     return h + `</div>`;
   }
 
-  const BUILDERS = { ledger:buildLedger, recipe:buildRecipe, qna:buildQna, library:buildLibrary, peach:buildPeach, letter:buildLetter, log:buildLog, score:buildScore, vow:buildVow, wuxia:buildWuxia, game:buildGame, stream:buildStream, request:buildRequest };
+
+  /* ===== 사일런트 노엘 (FEARLESS 크리스마스 외전, 12/6) =====
+     눈 내리는 남색 편지 · PHASE 표찰 · AI가 그려 준 HTML 카드는 그대로 · 맨 끝 〔…〕 줄은 체류 단말기 띠 */
+  function buildNoel(data, o){
+    const { P, parsed, when, place, title, bgm, body, multi } = prep(data, o);
+    const SNOW = (n, op) => `<div style="font-size:12px;line-height:1;letter-spacing:.7em;color:${P.accent};opacity:${op || .85};">${'❅ ✦ '.repeat(n).trim()}</div>`;
+    let h = shell(o, P, body, `border:1px solid ${P.line};border-radius:14px;overflow:hidden;background:linear-gradient(180deg,${P.paper} 0%,${P.tint} 100%);`);
+    h += `<div style="padding:26px 22px 20px;text-align:center;border-bottom:1px dashed ${P.accent}66;">` + SNOW(3)
+      + `<div style="font-family:${SR()};font-size:11px;letter-spacing:.34em;color:${P.muted};margin-top:12px;">FEARLESS · THE SILENT NOËL</div>`
+      + (data.eyebrow ? `<div style="font-family:${SN()};font-size:12px;color:${P.accent};margin-top:4px;">${esc(data.eyebrow)}</div>` : '')
+      + `<div style="font-family:${SR()};font-style:italic;font-size:15px;color:${P.accent};margin:16px 0 4px;">Dear, Fearless.</div>`
+      + (title ? `<div style="font-family:${SR()};font-size:22px;line-height:1.45;color:${P.ink};">${esc(title)}</div>` : '')
+      + ((when || place) ? `<div style="font-family:${SN()};font-size:12px;color:${P.muted};margin-top:8px;">✉ ${esc([when, place].filter(Boolean).join(' · '))}</div>` : '')
+      + `</div><div style="padding:24px 20px 22px;">`;
+    const cv = toImgs(data.cover)[0];
+    if (cv) h += `<div style="margin:0 0 24px;border:1px solid ${P.accent}55;border-radius:10px;overflow:hidden;">${imgTag(cv, 0)}`
+      + (cv.cap ? `<div style="padding:6px 10px;font-family:${SN()};font-size:12px;color:${P.muted};background:${P.tint};">${esc(cv.cap)}</div>` : '') + `</div>`;
+    if (typeof photosH === 'function') h += photosH(data, P, o.style);   // 서식기에만 있는 사진 칸
+    parsed.forEach((x, i) => {
+      const m = x.meta, where = [m.place, (m.when || '').replace(/^\d{4}[-.\/]/, '')].filter(Boolean).join(' · ');
+      h += `<div style="margin:${i ? 34 : 0}px 0 16px;font-family:${SN()};font-size:11px;letter-spacing:.22em;color:${P.accent};">PHASE ${String(i + 1).padStart(2, '0')}`
+        + (where ? `<span style="letter-spacing:.04em;color:${P.muted};"> · ${esc(where)}</span>` : '') + `</div>`;
+      h += userBlock(x.t, o, P, 'noel') + prose(x.body, P, SAY.noel(P));
+      h += turnImgsH(x.t, P, o.style) + altsH(x.t, P, o);
+      const heart = o.heart && m.heart, stats = o.stats ? m.stats : [];
+      if (heart || stats.length || (multi && m.summary)){
+        h += `<div style="margin:24px 0 0;padding:14px 14px 4px;background:${P.tint2};border:1px solid ${P.accent}55;border-radius:10px;">`
+          + `<div style="font-family:${SN()};font-size:11px;letter-spacing:.2em;color:${P.accent};margin-bottom:10px;">✉ FIELD REPORT</div>`;
+        if (multi && m.summary) h += `<div style="font-family:${SN()};font-size:13px;color:${P.ink};margin:0 0 12px;">${esc(m.summary)}</div>`;
+        if (heart) h += `<div style="margin:0 0 14px;"><div style="font-family:${SN()};font-size:11px;color:${P.muted};">${esc(m.heartLabel || '속마음')}</div><div style="font-family:${HD()};font-size:23px;line-height:1.4;color:${P.ink};margin-top:2px;">${esc(m.heart)}</div></div>`;
+        stats.forEach(s => h += stat(s, P, { warn:true, h:4 }));
+        h += `</div>`;
+      }
+      if (o.stats && m.term){
+        const chips = m.term.split(/\s*[·・]\s*/).filter(Boolean);
+        h += `<div style="margin:14px 0 0;padding:9px 12px 6px;background:${P.paper};border:1px solid ${P.line};border-radius:10px;font-family:${SN()};">`
+          + `<div style="font-size:10px;letter-spacing:.24em;color:${P.accent};margin-bottom:6px;">❅ VISITOR TERMINAL</div>`
+          + chips.map(c => `<span style="display:inline-block;margin:0 5px 5px 0;padding:2px 10px;border:1px solid ${P.accent}55;border-radius:999px;font-size:12px;line-height:1.6;color:${P.ink};">${esc(c)}</span>`).join('') + `</div>`;
+      }
+    });
+    if (o.bgm && ytId(data.yt)) h += ytCard(data, bgm, P, o.style);
+    else if (o.bgm && bgm) h += `<div style="margin-top:24px;padding:8px 12px;background:${P.tint};border:1px solid ${P.line};border-radius:999px;font-family:${SN()};font-size:13px;text-align:center;"><span style="color:${P.accent};">♪</span>&nbsp; ${esc(bgm)}</div>`;
+    h += galleryH(data, P, o.style) + tagsH(data, P);
+    h += `<div style="margin-top:28px;padding-top:16px;border-top:1px dashed ${P.accent}66;text-align:center;">`
+      + `<div style="font-family:${SR()};font-style:italic;font-size:14px;color:${P.accent};">Merry Christmas, Fearless.</div>`
+      + `<div style="margin-top:8px;">${SNOW(3, .6)}</div></div>`;
+    return h + `</div></div>`;
+  }
+
+  /* ===== 성탄 카드 (크리스마스 범용, 12/6) =====
+     어느 방이든 쓰는 크리스마스 카드: 가랜드 · Merry Christmas · 장면 표찰 · 소원 쪽지 · 선물 꾸러미(수치)
+     배색은 빨강 · 초록 없이 (눈꽃 은빛 · 샴페인 골드 · 겨울밤 플럼 · 서리 라벤더) */
+  function buildXmas(data, o){
+    const { P, parsed, when, place, title, bgm, body, multi } = prep(data, o);
+    const GARLAND = op => `<div style="font-size:12px;line-height:1;letter-spacing:.32em;color:${P.accent};opacity:${op || 1};">︵<span style="color:${P.ink};">●</span>︵<span>★</span>︵<span style="color:${P.ink};">●</span>︵<span>❄</span>︵<span style="color:${P.ink};">●</span>︵<span>★</span>︵<span style="color:${P.ink};">●</span>︵</div>`;
+    const duet = [data.partner, data.me].filter(Boolean);
+    let h = shell(o, P, body, `border:1px solid ${P.line};border-radius:16px;overflow:hidden;background:linear-gradient(180deg,${P.paper} 0%,${P.tint} 100%);`);
+    h += `<div style="padding:24px 22px 20px;text-align:center;">` + GARLAND()
+      + `<div style="font-family:${SR()};font-size:11px;letter-spacing:.4em;color:${P.muted};margin-top:16px;">SEASON'S GREETINGS</div>`
+      + `<div style="font-family:${HD()};font-size:38px;line-height:1.15;color:${P.accent};margin:4px 0 6px;">Merry Christmas</div>`
+      + (data.eyebrow ? `<div style="font-family:${SN()};font-size:12px;color:${P.muted};">${esc(data.eyebrow)}</div>` : '')
+      + (title ? `<div style="font-family:${SR()};font-size:21px;line-height:1.45;color:${P.ink};margin-top:10px;">${esc(title)}</div>` : '')
+      + ((when || place) ? `<div style="font-family:${SN()};font-size:12px;color:${P.muted};margin-top:6px;">❄ ${esc([when, place].filter(Boolean).join(' · '))}</div>` : '')
+      + (duet.length ? `<div style="margin-top:12px;"><span style="display:inline-block;padding:3px 14px;border:1px dashed ${P.accent};border-radius:999px;font-family:${SN()};font-size:12px;color:${P.ink};">With love · ${esc(duet.join(' & '))}</span></div>` : '')
+      + `</div><div style="padding:6px 20px 22px;">`;
+    const cv = toImgs(data.cover)[0];
+    if (cv) h += `<div style="margin:0 0 24px;padding:8px 8px 6px;background:${P.paper};border:1px solid ${P.line};border-radius:10px;box-shadow:0 6px 16px rgba(0,0,0,.08);">${imgTag(cv, 0)}`
+      + (cv.cap ? `<div style="padding:6px 4px 0;font-family:${HD()};font-size:18px;text-align:center;color:${P.muted};">${esc(cv.cap)}</div>` : '') + `</div>`;
+    if (typeof photosH === 'function') h += photosH(data, P, o.style);
+    parsed.forEach((x, i) => {
+      const m = x.meta, where = [m.place, (m.when || '').replace(/^\d{4}[-.\/]/, '')].filter(Boolean).join(' · ');
+      if (multi || where) h += `<div style="margin:${i ? 34 : 6}px 0 16px;text-align:center;font-family:${SN()};font-size:12px;color:${P.muted};"><span style="color:${P.accent};">❄</span> ${multi ? 'Scene ' + String(i + 1).padStart(2, '0') : ''}${multi && where ? ' · ' : ''}${esc(where)} <span style="color:${P.accent};">❄</span></div>`;
+      h += userBlock(x.t, o, P, 'xmas') + prose(x.body, P, SAY.xmas(P));
+      h += turnImgsH(x.t, P, o.style) + altsH(x.t, P, o);
+      const heart = o.heart && m.heart, stats = o.stats ? m.stats : [];
+      if (heart) h += `<div style="margin:26px auto 0;max-width:420px;text-align:center;">`
+        + `<div style="width:1px;height:16px;margin:0 auto;background:${P.accent};"></div>`
+        + `<div style="padding:12px 16px 14px;background:${P.paper};border:1px solid ${P.accent};border-radius:12px;">`
+        + `<div style="font-family:${SN()};font-size:11px;letter-spacing:.2em;color:${P.accent};">★ ${esc(m.heartLabel || '오늘의 소원')}</div>`
+        + `<div style="font-family:${HD()};font-size:24px;line-height:1.4;color:${P.ink};margin-top:4px;">${esc(m.heart)}</div></div></div>`;
+      if (stats.length || (multi && m.summary)){
+        h += `<div style="margin:20px 0 0;padding:14px 14px 4px;background:${P.tint2};border:1px solid ${P.line};border-radius:12px;">`
+          + `<div style="font-family:${SN()};font-size:11px;letter-spacing:.2em;color:${P.accent};margin-bottom:10px;">✦ 선물 꾸러미</div>`;
+        if (multi && m.summary) h += `<div style="font-family:${SN()};font-size:13px;color:${P.ink};margin:0 0 12px;">${esc(m.summary)}</div>`;
+        stats.forEach(s => h += stat(s, P, { warn:true, h:4 }));
+        h += `</div>`;
+      }
+      if (o.stats && m.term){
+        const chips = m.term.split(/\s*[·・]\s*/).filter(Boolean);
+        h += `<div style="margin:14px 0 0;text-align:center;font-family:${SN()};">` + chips.map(c => `<span style="display:inline-block;margin:0 4px 5px;padding:2px 11px;background:${P.paper};border:1px solid ${P.accent}66;border-radius:999px;font-size:12px;line-height:1.6;color:${P.ink};">${esc(c)}</span>`).join('') + `</div>`;
+      }
+    });
+    if (o.bgm && ytId(data.yt)) h += ytCard(data, bgm, P, o.style);
+    else if (o.bgm && bgm) h += `<div style="margin-top:24px;padding:8px 12px;background:${P.paper};border:1px solid ${P.line};border-radius:999px;font-family:${SN()};font-size:13px;text-align:center;"><span style="color:${P.accent};">♪</span>&nbsp; ${esc(bgm)}</div>`;
+    h += galleryH(data, P, o.style) + tagsH(data, P);
+    h += `<div style="margin-top:28px;padding-top:18px;border-top:1px dashed ${P.accent}88;text-align:center;">`
+      + `<div style="font-family:${HD()};font-size:22px;color:${P.accent};">Merry Christmas &amp; Happy New Year</div>`
+      + `<div style="margin-top:10px;">${GARLAND(.7)}</div></div>`;
+    return h + `</div></div>`;
+  }
+  const BUILDERS = { xmas:buildXmas, noel:buildNoel, ledger:buildLedger, recipe:buildRecipe, qna:buildQna, library:buildLibrary, peach:buildPeach, letter:buildLetter, log:buildLog, score:buildScore, vow:buildVow, wuxia:buildWuxia, game:buildGame, stream:buildStream, request:buildRequest };
   function build(data, o){ SPK_O = { on:data.spk !== false && o.spk !== false, keep:!!(data.spkKeep || o.spkKeep), route:data.route || data.eyebrow || '' }; return (BUILDERS[o.style] || buildLetter)(data, o); }
 
   const BLANK = {
@@ -1713,9 +1848,11 @@ if (typeof module !== 'undefined') module.exports = api;
     { id:'library', name:'만상의 서', desc:'열람 카드, 제n장, 책갈피 속마음, 萬象 인장' },
     { id:'recipe', name:'레시피북', desc:'요일별 레시피 카드, 결과 도장, 한 줄 평, 廚 인장' },
     { id:'qna',    name:'무물 스토리', desc:'[무물: 부부·재훈·희영] 질문 카드, 한 장씩 답장' },
+    { id:'xmas',   name:'성탄 카드', desc:'가랜드, Merry Christmas, 소원 쪽지, 선물 꾸러미 · 어느 방이든' },
+    { id:'noel',   name:'사일런트 노엘', desc:'눈 내리는 남색 편지, PHASE 표찰, AI 카드 그대로, 체류 단말기' },
     { id:'ledger', name:'가계부', desc:'한 달 장부, 분류별 막대, 감열지 영수증, 오늘도 흑자 도장' }
   ];
-  const STYLE_PAL = { wuxia:'hanji', game:'jade', stream:'onair', request:'manila', peach:'peach', library:'library', recipe:'kitchen', qna:'canopy', ledger:'ledger' };   // 새 서식을 고르면 어울리는 편지지로 바꿔준다
+  const STYLE_PAL = { wuxia:'hanji', game:'jade', stream:'onair', request:'manila', peach:'peach', library:'library', recipe:'kitchen', qna:'canopy', ledger:'ledger', xmas:'xsilver', noel:'noel' };   // 새 서식을 고르면 어울리는 편지지로 바꿔준다
   function renderStyles(){
     const box = $('styles'); box.replaceChildren();
     STYLES.forEach(st => {

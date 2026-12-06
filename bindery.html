@@ -150,6 +150,8 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
       <label><input type="radio" name="theme" value="paper" checked><span>종이</span></label>
       <label><input type="radio" name="theme" value="night"><span>밤</span></label>
       <label><input type="radio" name="theme" value="dye"><span>물들기</span></label>
+      <label><input type="radio" name="theme" value="noel"><span>노엘</span></label>
+      <label><input type="radio" name="theme" value="snow"><span>눈</span></label>
     </div>
     <div class="colors" style="margin-top:10px">
       <label>바탕<input type="color" id="cA"></label>
@@ -182,7 +184,8 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
    ② 바로 앞 서술 줄의 주어(소유격 '그녀의 ○○에'는 빼고): 그녀/희영/크루나 → h · 나/내가 → 서술자 · 그가/재훈/머스탱 → j · 아는 다른 이름 → o (뒤 문장부터 거꾸로)
    ③ 말투: ~냥 → o(서윤) · ~요/~니다/함장님 → h ('여보'는 둘 다 써서 안 봄)
    ④ 바로 위가 '기타' 대사면 이어서 말한 것으로 (희영은 근거가 있을 때만)
-   ⑤ 끝까지 모르면 서술자 (AI 답변 = 재훈 · 내가 쓴 부분 = 희영)
+   ⑤ 희영으로 잡혔는데 반말이면 재훈 (희영은 재훈에게 존댓말)
+   ⑥ 끝까지 모르면 서술자 (AI 답변 = 재훈 · 내가 쓴 부분 = 희영)
    항해일지 편집 모드에서 대사를 누르면 이름표가 본문에 써진다 → 그 뒤로는 ① 로 정해진다 */
 (function(){
 if (typeof window !== 'undefined' && window.CR_SPK) return;
@@ -193,6 +196,23 @@ const OTHERS = '프라이드|도훈이?|서윤이?|방울이?|제이|지부장|�
 const SUBJ = new RegExp('(?<![가-힣A-Za-z])(그녀|김희영|희영|크루나|서재훈|재훈|머스탱|함장|' + OTHERS + '|그(?=[가는도])|나(?=[는도가])|내가)', 'g');
 const isStar = t => /^\*[^*]+\*$/.test(t);
 const isRule = t => /^-{3,}$/.test(t) || /^[✧✦*·\s]{3,}$/.test(t);
+/* 12/6 AI가 그려 준 HTML 카드(탑승권 · 상태창 등): 한 줄짜리 <div …>…</div> 는 글자로 바꾸지 않고 카드로 살린다.
+   script · 이벤트(on…) · javascript: 주소 · 바깥 그림(url()) 은 지운다 */
+const isHtml = t => /^<(div|table|section|figure|article|aside|center)\b[^>]*>[\s\S]*<\/\1>\s*$/i.test(String(t || '').trim());
+function cleanHtml(src){
+  try {
+    const d = new DOMParser().parseFromString('<div>' + src + '</div>', 'text/html'), root = d.body.firstElementChild;
+    root.querySelectorAll('script,style,iframe,object,embed,link,meta,base,form,input,button,textarea,select,frame,frameset,audio,video,source,track,foreignObject').forEach(n => n.remove());
+    root.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => {
+      const k = a.name.toLowerCase(), v = a.value;
+      if (k.startsWith('on') || k === 'srcdoc' || k === 'formaction') n.removeAttribute(a.name);
+      else if (/^(href|src|xlink:href|action|poster)$/.test(k) && /^\s*(javascript|vbscript|data):/i.test(v)) n.removeAttribute(a.name);
+      else if (k === 'style') n.setAttribute('style', v.replace(/url\s*\([^)]*\)/gi, 'none').replace(/expression\s*\(/gi, '(').replace(/@import/gi, ''));
+    }));
+    root.querySelectorAll('a[href]').forEach(a => { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); });
+    return root.innerHTML;
+  } catch (e) { return String(src).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]); }
+}
 const nameWho = n => J.test(n) ? 'j' : HY.test(n) ? 'h' : 'o';
 function tagOf(t){ const m = TAG.exec(t); if (!m || STOP.test(m[1])) return null; return { name:m[1], who:nameWho(m[1]), rest:m[2] }; }
 function fromNarr(line, narr){
@@ -202,7 +222,9 @@ function fromNarr(line, narr){
     let last = null, m; SUBJ.lastIndex = 0;
     while ((m = SUBJ.exec(sents[i]))){
       const after = sents[i].slice(m.index + m[1].length);
-      if (/^의\s/.test(after) && !/^의\s+[가-힣A-Za-z]+(이|가|은|는)(?![가-힣])/.test(after)) continue;
+      // 12/6 조사가 붙어야 주어로 센다 ('그녀 콧등에' · '그녀 쪽으로'는 빼고) · '그녀의 손가락이'처럼 주어를 꾸미는 소유격은 센다
+      const subj = /^(나|그)$/.test(m[1]) || m[1] === '내가' || /^(이|가|은|는|도|께서|이가|이는|이도)(?![가-힣])/.test(after) || /^의\s+[가-힣A-Za-z]+(이|가|은|는)(?![가-힣])/.test(after);
+      if (!subj) continue;
       last = m[1];
     }
     if (!last) continue;
@@ -213,6 +235,7 @@ function fromNarr(line, narr){
   }
   return null;
 }
+const isBanmal = t => { const s = t.replace(/\*[^*]*\*/g, '').trim().replace(/[.!?~…♡♪"”)\s—-]+$/, ''); return !/요$/.test(s) && /(냐|니|래|어|아|야|지|군|걸|까|자|게|라|해|봐|줘|와|잖아|거든|는데|마)$/.test(s); };
 function fromStyle(t){
   const s = t.replace(/\*[^*]*\*/g, '').trim();
   if (/냥[.!?~…♡♪"”]*$/.test(s)) return 'o';
@@ -227,12 +250,13 @@ function guess(lines, narr, keep){
     const t = String(raw == null ? '' : raw).trim();
     if (!t) return null;
     if (isStar(t)){ prev = t; prevSay = null; return null; }
-    if (isRule(t)){ prev = null; prevSay = null; return null; }
+    if (isRule(t) || isHtml(t)){ prev = null; prevSay = null; return null; }
     const tg = tagOf(t);
     let who, text = t;
     if (tg){ who = tg.who; if (!keep) text = tg.rest.trim(); }
     else {
-      who = (prev && fromNarr(prev, narr)) || fromStyle(t) || (prevSay === 'o' ? 'o' : null) || narr;   // 희영은 말투 · 앞 서술 근거가 있어야 · 기타는 이어서 말한 것으로
+      who = (prev && fromNarr(prev, narr)) || fromStyle(t) || (prevSay === 'o' ? 'o' : null) || narr;
+      if (who === 'h' && isBanmal(t) && fromStyle(t) !== 'h') who = 'j';   // 12/6 희영은 재훈에게 존댓말 → 반말 대사는 재훈 쪽으로   // 희영은 말투 · 앞 서술 근거가 있어야 · 기타는 이어서 말한 것으로
     }
     prev = null; prevSay = who;
     return { who, text, tag:tg ? tg.name : '' };
@@ -256,7 +280,7 @@ const DIVS = [
 ];
 function divider(route){ const r = String(route || ''); for (const [re, g] of DIVS) if (re.test(r)) return g; return '✧ ✧ ✧'; }
 const isDivLine = t => /^-{3,}$/.test(String(t || '').trim());
-const api = { guess, color, lum, retag, tagOf, divider, isDivLine, NEXT:{ j:'h', h:'o', o:'j' } };
+const api = { guess, color, lum, retag, tagOf, divider, isDivLine, isHtml, cleanHtml, NEXT:{ j:'h', h:'o', o:'j' } };
 if (typeof window !== 'undefined') window.CR_SPK = api;
 if (typeof module !== 'undefined') module.exports = api;
 })();
@@ -284,11 +308,18 @@ const BASE_FONTS = [['Gowun Batang','고운바탕'],['Noto Serif KR','본명조'
 const THEMES = {
   paper:{cA:'#f7f2e9',cB:'#f7f2e9',cInk:'#2b2724',cSay:'#2a2c33',cSay2:'#8a5a2b',cAside:'#8a8178'},
   night:{cA:'#1c1b22',cB:'#1c1b22',cInk:'#ddd7cd',cSay:'#f1ede6',cSay2:'#e2b878',cAside:'#948da0'},
-  dye:{cA:'#f8f1ea',cB:'#eee2f0',cInk:'#2e2a33',cSay:'#2e3a4f',cSay2:'#8c5e28',cAside:'#8d8494'}
+  dye:{cA:'#f8f1ea',cB:'#eee2f0',cInk:'#2e2a33',cSay:'#2e3a4f',cSay2:'#8c5e28',cAside:'#8d8494'},
+  noel:{cA:'#0f1d26',cB:'#17323e',cInk:'#dfe8ec',cSay:'#f1ede6',cSay2:'#e4c255',cAside:'#8fb0bd'},   // 12/6 사일런트 노엘 (개인용)
+  snow:{cA:'#f7f9fc',cB:'#e9eff8',cInk:'#2a3348',cSay:'#25304a',cSay2:'#a8822a',cAside:'#7c879d'}   // 12/6 눈 (크리스마스 범용)
 };
 const COLOR_IDS = ['cA','cB','cInk','cSay','cSay2','cAside'];
 // 사랑색 OOC가 나온 방마다 여기에 프리셋을 더한다 (모양: star ring moon drop petal)
-const SEED_PALS = [{ name:'크레센도 · 복숭아숲빛', theme:'dye', markShape:'star', cA:'#f9e8e1', cB:'#eeefe5', cInk:'#4a3f37', cSay:'#2e3a4f', cSay2:'#8c5e28', cAside:'#90735d' }];
+const SEED_PALS = [{ name:'크레센도 · 복숭아숲빛', theme:'dye', markShape:'star', cA:'#f9e8e1', cB:'#eeefe5', cInk:'#4a3f37', cSay:'#2e3a4f', cSay2:'#8c5e28', cAside:'#90735d' },
+  { name:'FEARLESS · 사일런트 노엘', theme:'noel', markShape:'star', cA:'#0f1d26', cB:'#17323e', cInk:'#dfe8ec', cSay:'#f1ede6', cSay2:'#e4c255', cAside:'#8fb0bd' },
+  { name:'성탄 · 눈꽃 은빛', theme:'snow', markShape:'star', cA:'#f7f9fc', cB:'#e9eff8', cInk:'#2a3348', cSay:'#25304a', cSay2:'#a8822a', cAside:'#7c879d' },
+  { name:'성탄 · 샴페인 골드', theme:'snow', markShape:'star', cA:'#fcf8f0', cB:'#f3e9d6', cInk:'#3a3226', cSay:'#2f2a22', cSay2:'#a07a22', cAside:'#8c806b' },
+  { name:'성탄 · 겨울밤 플럼', theme:'snow', markShape:'star', cA:'#1f1a2c', cB:'#2c2440', cInk:'#e9e3f0', cSay:'#f4eff8', cSay2:'#e3c47c', cAside:'#a99fbd' },
+  { name:'성탄 · 서리 라벤더', theme:'snow', markShape:'star', cA:'#f8f6fc', cB:'#ece6f6', cInk:'#2f2a42', cSay:'#2b2640', cSay2:'#9a7a2a', cAside:'#857e98' }];
 const RANGES = ['fs','lh','tr','pg','mg','bgA'];
 const CHECKS = ['cover','indent','justify','quotes','marks','pageno','head','notes','withUser','ills','spkColor'];
 const store = { get(k, d){ try{ const v = localStorage.getItem('jebon-' + k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem('jebon-' + k, JSON.stringify(v)); }catch(e){} } };
@@ -314,7 +345,7 @@ function S(){
   RANGES.forEach(k => o[k] = +$(k).value);
   CHECKS.forEach(k => o[k] = $(k).checked);
   COLOR_IDS.forEach(k => o[k] = $(k).value);
-  if (o.theme !== 'dye') o.cB = o.cA;
+  if (!['dye','noel','snow'].includes(o.theme)) o.cB = o.cA;
   return o;
 }
 function saveSettings(){
@@ -345,7 +376,7 @@ function syncUI(){
   const o = S();
   $('pasteBox').hidden = o.srcMode !== 'paste'; $('fileBox').hidden = o.srcMode !== 'file';
   $('picBox').hidden = o.layout !== 'pic';
-  $('cBl').style.display = o.theme === 'dye' ? '' : 'none';
+  $('cBl').style.display = ['dye','noel','snow'].includes(o.theme) ? '' : 'none';
   $('markShape').disabled = !o.marks;
   $('fsV').textContent = o.fs + 'px'; $('lhV').textContent = o.lh.toFixed(2); $('trV').textContent = o.tr.toFixed(2) + 'em';
   $('pgV').textContent = o.pg.toFixed(2) + '줄'; $('mgV').textContent = o.mg + 'px'; $('bgAV').textContent = Math.round(o.bgA * 100) + '%';
@@ -410,6 +441,7 @@ function readBody(lines, who, opt){
   let nextCand = false;
   lines.forEach((l, li) => {
     let t = l.trim(); if (!t) return;
+    if (window.CR_SPK && CR_SPK.isHtml(t)){ out.push({ type:'ill', card:true, html:CR_SPK.cleanHtml(t), cap:'' }); nextCand = true; return; }   // 12/6 AI 카드 → 그림 한 쪽
     const im = t.match(ILL_RE);
     if (im){ out.push({ type:'ill', cap:(im[1] || '').trim() }); nextCand = true; return; }
     t = t.replace(/\*\*([^*]+)\*\*/g, '$1');
@@ -651,6 +683,22 @@ function picTop(doc, o, L){
   const used = L.m + picH + L.fs * 0.9 + tl.lines.length * ts * 1.3 + dateH + L.fs * 0.6;
   return { picH, ts, tl, used, top:used - L.area.y };
 }
+// 12/6 AI가 그려 준 HTML 카드를 그림으로 (SVG foreignObject · 바깥 글꼴은 못 불러와 기기 글꼴로 그려진다)
+function cardImg(html){
+  return new Promise(res => {
+    try {
+      const W0 = 440, probe = document.createElement('div');
+      probe.style.cssText = 'position:absolute;left:-10000px;top:0;width:' + W0 + 'px;padding:10px;box-sizing:border-box;';
+      probe.innerHTML = html; document.body.appendChild(probe);
+      const H0 = Math.ceil(probe.getBoundingClientRect().height) + 2;
+      probe.style.left = '0px';
+      const xml = new XMLSerializer().serializeToString(probe); probe.remove();
+      const SC = 3, svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W0 * SC + '" height="' + H0 * SC + '" viewBox="0 0 ' + W0 + ' ' + H0 + '"><foreignObject x="0" y="0" width="' + W0 + '" height="' + H0 + '">' + xml + '</foreignObject></svg>';
+      const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null);
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    } catch (e) { res(null); }
+  });
+}
 function paintBg(ctx, P){
   const { o, L } = book, { W, H } = L;
   if (o.cA.toLowerCase() === o.cB.toLowerCase()) ctx.fillStyle = o.cA;
@@ -661,6 +709,14 @@ function paintBg(ctx, P){
     ctx.fillStyle = gr;
   }
   ctx.fillRect(0, 0, W, H);
+  if (o.theme === 'noel' || o.theme === 'snow'){   // 12/6 노엘 · 눈 지면: 쪽마다 다른 자리에 옅은 눈송이 + 모서리 ❅ (밝은 바탕은 푸른 눈)
+    let sd = 1225 + P.n * 97; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    ctx.save(); ctx.fillStyle = lum(o.cA) < 0.3 ? '#ffffff' : '#7f98c4';
+    for (let i = 0; i < 46; i++){ const x = rnd() * W, y = rnd() * H, r = (0.6 + rnd() * 1.8) * W / 1000; ctx.globalAlpha = 0.08 + rnd() * 0.2; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = 0.55; ctx.fillStyle = o.cSay2; ctx.font = Math.round(W * 0.024) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('❅', W - L.m * 0.5, L.m * 0.5); ctx.fillText('❅', L.m * 0.5, H - L.m * 0.5);
+    ctx.restore();
+  }
   if (bgImg && o.bgA > 0){ ctx.globalAlpha = o.bgA; coverFit(ctx, bgImg, 0, 0, W, H); ctx.globalAlpha = 1; }
 }
 function folio(ctx, P){ const { o, L } = book; if (!o.pageno) return; ctx.font = fontStr(o, L.fs * 0.6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = o.cAside; ctx.fillText(String(P.n + 1), L.W / 2, L.H - L.m + L.fs * 0.1); }
@@ -674,7 +730,7 @@ function drawPage(ctx, P, scale, ox){
     const top = L.m + fs * 1.3, capH = cap ? fs * 2.2 : 0, boxW = W - 2 * L.m, boxH = H - top - L.m - capH - fs * 1.6;
     const RN = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
     ctx.font = fontStr(o, fs * 0.5); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = o.cAside;
-    ctx.fillText('ILLUST · ' + (RN[(ill.no || 1) - 1] || ill.no || ''), W / 2, L.m + fs * 0.2);
+    ctx.fillText(ill.card ? '✦ CARD ✦' : 'ILLUST · ' + (RN[(ill.no || 1) - 1] || ill.no || ''), W / 2, L.m + fs * 0.2);
     let dw = boxW, dh = boxH * 0.6, dx = L.m, dy = top + (boxH - dh) / 2;
     if (img){ const r = Math.min(boxW / img.width, boxH / img.height); dw = img.width * r; dh = img.height * r; dx = (W - dw) / 2; dy = top + (boxH - dh) / 2; ctx.drawImage(img, dx, dy, dw, dh); }
     else { ctx.fillStyle = mix(o.cA, o.cInk, 0.07); ctx.fillRect(dx, dy, dw, dh); ctx.fillStyle = o.cAside; ctx.font = fontStr(o, fs * 0.55); ctx.fillText('그림을 불러오지 못했어요 · 삽화 그림을 올려 주세요', W / 2, dy + dh / 2); }
@@ -755,7 +811,8 @@ async function build(){
   try{ await Promise.race([Promise.all([document.fonts.load(fontStr(o, 40), sample), document.fonts.load(fontStr(o, 40, 700), doc.title)]), new Promise(r => setTimeout(r, 6000))]); }catch(e){}
   if (my !== busy) return;
   const illBlocks = doc.blocks.filter(b => b.type === 'ill');
-  await Promise.all(illBlocks.map(async (b, k) => { b.no = k + 1; b.img = illUploads[k] || (b.src ? await loadUrl(b.src) : null); }));
+  let upK = 0, illN = 0;   // 올린 삽화는 카드를 건너뛰고 그림 자리에만 순서대로
+  await Promise.all(illBlocks.map(async b => { if (b.card){ b.img = await cardImg(b.html); return; } b.no = ++illN; b.img = illUploads[upK++] || (b.src ? await loadUrl(b.src) : null); }));
   if (my !== busy) return;
   wCache = new Map();
   const L = geometry(o);
@@ -929,7 +986,7 @@ $('saveAll').addEventListener('click', () => book && saveZip(book.groups.map((g,
 if (canShareFiles){ $('shareAll').hidden = false; $('shareAll').addEventListener('click', shareGroups); }
 
 // 프리셋 심기 (크레센도는 이름이 같으면 새 값으로 바꾼다)
-if (!store.get('seeded2', false)){ const l = store.get('pals', []).filter(x => !SEED_PALS.some(p => p.name === x.name)); store.set('pals', SEED_PALS.concat(l)); store.set('seeded2', true); }
+if (!store.get('seeded4', false)){ const l = store.get('pals', []).filter(x => !SEED_PALS.some(p => p.name === x.name)); store.set('pals', SEED_PALS.concat(l)); store.set('seeded4', true); }   // 12/6 노엘 프리셋을 더하려고 한 번 더 심는다 (내가 만든 색 묶음은 그대로)
 loadSettings(); syncUI(); renderPals();
 
 // 리디바탕: 같은 자리의 fonts/RIDIBatang.woff 가 있으면 목록 맨 앞에 넣고 기본 글꼴로 쓴다
