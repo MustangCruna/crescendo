@@ -2401,6 +2401,7 @@ if (typeof module !== 'undefined') module.exports = api;
   // 대사 한 줄을 서식마다 다르게
   // 12/5 장면 구분선(---)은 항로마다 다른 글자 장식(CR_SPK.divider) · 대사 주인 색: narr = 서술자('j' 재훈 · 'h' 희영). 이름표(재훈: …)는 떼고, 색 나누기가 켜져 있으면 j 남색 · h 금색 · o 흐린 색
   let SPK_O = { on:true, keep:false, route:'' };
+  const SPK_TAP = [];   // 12/9 서식으로 읽을 때도 편집 모드에서 대사 줄을 눌러 주인을 고칠 수 있게 (원래 줄을 기억)
   function prose(text, P, say, narr){
     let out = '';
     const lines = String(text || '').replace(/\r/g,'').split('\n');
@@ -2420,6 +2421,7 @@ if (typeof module !== 'undefined') module.exports = api;
       }).join('');
       let h = say('\u0000');
       const col = g && SPK_O.on ? S.color(g.who, dark || h.indexOf('#0b0c18') >= 0, P.muted) : '';
+      if (g && SPK_O.tap){ out += h.replace('\u0000', `<span data-spt="${SPK_TAP.length}" data-who="${g.who}"${col ? ` style="color:${col};"` : ''}>${inner}</span>`); SPK_TAP.push(line); return; }
       out += h.replace('\u0000', col ? `<span style="color:${col};">${inner}</span>` : inner);
     });
     return out;
@@ -3536,8 +3538,8 @@ if (typeof module !== 'undefined') module.exports = api;
     return h + `</div></div>`;
   }
   const BUILDERS = { xmas:buildXmas, noel:buildNoel, ledger:buildLedger, recipe:buildRecipe, qna:buildQna, library:buildLibrary, peach:buildPeach, letter:buildLetter, log:buildLog, score:buildScore, vow:buildVow, wuxia:buildWuxia, game:buildGame, stream:buildStream, request:buildRequest };
-  function build(data, o){ SPK_O = { on:data.spk !== false && o.spk !== false, keep:!!(data.spkKeep || o.spkKeep), route:data.route || data.eyebrow || '' }; return (BUILDERS[o.style] || buildLetter)(data, o); }
-    return { build, PALETTES, toImgs, ytId };
+  function build(data, o){ SPK_TAP.length = 0; SPK_O = { on:data.spk !== false && o.spk !== false, keep:!!(data.spkKeep || o.spkKeep), route:data.route || data.eyebrow || '', tap:!!o.tap }; return (BUILDERS[o.style] || buildLetter)(data, o); }
+    return { build, PALETTES, toImgs, ytId, taps:() => SPK_TAP.slice() };
   })();
 
   /* ---------- 읽기 서식 고르기 ---------- */
@@ -3600,12 +3602,27 @@ if (typeof module !== 'undefined') module.exports = api;
     };
   }
   const fmtOpts = (style, extra) => Object.assign({ style, palette:palOf(style), font:'serif', fold:'auto', heart:true, stats:true, bgm:true, webfont:false, me:LOG.me }, extra || {});
+  // 12/9 서식 보기에서 대사 줄 누르기: 그린 순서(턴마다 내 글 → 답변)대로 같은 줄을 찾아 그 자리의 이름표를 바꾼다
+  function bindFmtTaps(e){
+    const taps = FMT.taps(), seen = new Map(), spots = [];
+    (e.turns || []).forEach((t, ti) => ['user', 'reply'].forEach(f => String(t[f] || '').replace(/\r/g, '').split('\n').forEach((ln, li) => spots.push({ ti, f, li, ln }))));
+    $('rFormatted').querySelectorAll('[data-spt]').forEach(sp => {
+      const raw = taps[+sp.getAttribute('data-spt')]; if (raw == null) return;
+      const k = seen.get(raw) || 0; seen.set(raw, k + 1);
+      const hit = spots.filter(x => x.ln === raw)[k] || spots.find(x => x.ln === raw);
+      if (!hit) return;
+      const box = sp.closest('p') || sp;
+      box.style.cursor = 'pointer'; box.title = '눌러서 대사 주인 바꾸기 (재훈 → 희영 → 기타)';
+      box.addEventListener('click', ev => { if (ev.target.closest('a, summary')) return; ev.preventDefault(); fixSpeaker({ e, ti:hit.ti, f:hit.f }, hit.li, sp.getAttribute('data-who')); });
+    });
+  }
   function renderFormatted(e){
     const classic = readStyle === 'classic' || !e;
     $('rClassic').hidden = !classic;
     $('rFormatted').hidden = classic;
     if (!classic){
-      $('rFormatted').innerHTML = FMT.build(fmtData(e), fmtOpts(readStyle));   // 글자는 전부 esc()를 거친다
+      $('rFormatted').innerHTML = FMT.build(fmtData(e), fmtOpts(readStyle, { tap:canEdit }));   // 글자는 전부 esc()를 거친다
+      if (canEdit) bindFmtTaps(e);
       // 홈에서는 유튜브 카드를 눌러 바로 재생
       $('rFormatted').querySelectorAll('[data-yt]').forEach(card => {
         const id = card.getAttribute('data-yt');
