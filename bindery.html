@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>제본소</title>
-<link rel="stylesheet" href="assets/fonts.css">
-
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Hahmlet:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Song+Myung&display=swap" rel="stylesheet">
 <script>/*!
 
 JSZip v3.10.1 - A JavaScript class for generating and reading zip files
@@ -605,10 +606,7 @@ function readBody(lines, who, opt){
   return out;
 }
 const turnsOf = e => { let t = e.turns; if (typeof t === 'string'){ try{ t = JSON.parse(t); }catch(x){ t = []; } } return Array.isArray(t) ? t : []; };
-const absImg=s=>{
- const path=String(s).replace('https://mustangcruna.github.io/crescendo/','').replace(/^\.\//,'');
- return window.CRESCENDO_PLATES?.[path]||path;
-};
+const absImg = s => /^(https?:|data:|blob:)/i.test(s) ? s : 'https://mustangcruna.github.io/crescendo/' + String(s).replace(/^\.?\//, '');
 // 12/5 장면 구분선: 항로마다 다른 글자 장식 (붙여넣기는 예전처럼 ◇) · 세로쓰기는 가운데 한 글자만
 let DIV_GLYPH = '◇';
 const divMid = () => { const g = DIV_GLYPH.replace(/\uFE0E/g, '').split(/\s+/).filter(Boolean); return g[Math.floor(g.length / 2)] || '◇'; };
@@ -1302,33 +1300,27 @@ syncUI(); renderPals();
 
 // 리디바탕: 같은 자리의 fonts/RIDIBatang.woff 가 있으면 목록 맨 앞에 넣고 기본 글꼴로 쓴다
 const hadFont = (store.get('settings', null) || {}).font;
-new FontFace('RIDIBatang',"url('assets/RIDIBatang.woff') format('woff')").load().then(f => {
+new FontFace('RIDIBatang', location.protocol==='file:' ? "url('https://mustangcruna.github.io/crescendo/fonts/RIDIBatang.woff') format('woff')" : "url('fonts/RIDIBatang.woff') format('woff')").load().then(f => {
   document.fonts.add(f); addFont('RIDIBatang', '리디바탕', true);
   if (!hadFont || hadFont === 'RIDIBatang') $('font').value = 'RIDIBatang';
   build();
 }).catch(() => {});
 
-(async()=>{
-  let want=new URLSearchParams(location.search).get('log')||'',list=[];
-  const token=new URLSearchParams(location.hash.slice(1)).get('receive');
-  if(token&&window.opener){
-    const channel=new MessageChannel();
-    const result=await new Promise(resolve=>{
-      const timer=setTimeout(()=>resolve(null),12000);
-      channel.port1.onmessage=ev=>{clearTimeout(timer);resolve(ev.data)};
-      window.opener.postMessage({ready:token},location.protocol==='file:'?'*':location.origin,[channel.port2]);
-    });
-    channel.port1.close();
-    if(result){list=result.entries;want=result.want}
-    else {msg('전달이 끊겼어요. 원래 창에서 다시 제본하거나 일지 파일을 선택해 주세요.');return}
-  }else{
-    try{const d=location.protocol==='file:'?window.CRESCENDO_ARCHIVE:await (await fetch('data.json',{cache:'no-store'})).json();list=d.entries||[]}catch{}
-  }
-  if(list.length){setEntries(list,want);if(!$('entry').value)$('entry').selectedIndex=0;setRadio('srcMode','file')}
-  else setRadio('srcMode','paste');
-  syncUI();build();document.fonts.ready.then(()=>build());
+// 항해일지 불러오기: 서식기의 '제본하기'로 넘어온 일지(비밀 일지 포함) + 같은 자리의 data.json
+(async () => {
+  const want = new URLSearchParams(location.search).get('log');
+  let list = [];
+  try{ const r = await fetch(location.protocol==='file:'?'https://mustangcruna.github.io/crescendo/data.json':'data.json', { cache:'no-store' }); if (r.ok){ const d = await r.json(); list = Array.isArray(d) ? d : d.entries || []; } }catch(e){}
+  try{
+    const h = JSON.parse(localStorage.getItem('jebon-handoff') || 'null');
+    if (h && h.entry && h.entry.turns && Date.now() - (h.at || 0) < 24 * 3600e3){ list = list.filter(x => x.id !== h.entry.id).concat([h.entry]); }
+  }catch(e){}
+  if (list.length){ setEntries(list, want || (location.protocol==='file:' ? '97d48bcb-4b76-4b18-a48c-53e63adb88c0':'') ); if (!want && !$('entry').value) $('entry').selectedIndex = 0; setRadio('srcMode', 'file'); }
+  else setRadio('srcMode', store.get('src', null) ? 'paste' : 'file');
+  if (!list.length && !store.get('src', null)) setRadio('srcMode', 'paste');
+  syncUI(); build();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => build());
 })();
-
 }
 </script>
 </body>
