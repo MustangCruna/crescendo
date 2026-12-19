@@ -3395,7 +3395,9 @@
     },
     {
       "id": "a4821714-d95a-4373-8aa5-19a589dd047a",
-      "added": 1797684876116,
+      "title": "두 사람의 러브하우스 평면도 OOC",
+      "route": "가장 행복한 페이지",
+      "voyage": "가벼운 염장기록_관장희영",
       "turns": [
         {
           "user": "",
@@ -3405,9 +3407,7 @@
           "alts": []
         }
       ],
-      "title": "두 사람의 러브하우스 평면도 OOC",
-      "route": "가장 행복한 페이지",
-      "voyage": "가벼운 염장기록_관장희영",
+      "added": 1797684876116,
       "yt": "",
       "cover": [],
       "gallery": [],
@@ -3418,6 +3418,36 @@
         },
         {
           "src": "img/ooc/20261219-iwma9o/02.webp",
+          "cap": ""
+        }
+      ],
+      "layout": "scroll"
+    },
+    {
+      "id": "62c0d79c-c9e7-42f1-8d72-ea513adec6f5",
+      "added": 1797685213571,
+      "turns": [
+        {
+          "user": "",
+          "showUser": false,
+          "reply": "",
+          "images": [],
+          "alts": []
+        }
+      ],
+      "title": "두사람의 러브하우스 OOC",
+      "route": "복숭아 한 알의 영원",
+      "voyage": "가벼운 염장기록_여우희영",
+      "yt": "",
+      "cover": [],
+      "gallery": [],
+      "photos": [
+        {
+          "src": "img/ooc/20261219-kn3wrm/01.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261219-kn3wrm/02.webp",
           "cap": ""
         }
       ],
