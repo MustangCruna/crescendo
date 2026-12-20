@@ -3571,6 +3571,72 @@
       "yt": "https://youtu.be/nuUSmMZXgxI?si=VGdn5Q82DPTDW1Ey",
       "cover": [],
       "gallery": []
+    },
+    {
+      "id": "c8cbbec2-f4c8-458c-8482-9dbe47c0df69",
+      "added": 1797768319121,
+      "turns": [
+        {
+          "user": "",
+          "showUser": false,
+          "reply": "",
+          "images": [],
+          "alts": []
+        }
+      ],
+      "title": "",
+      "route": "크레센도",
+      "voyage": "",
+      "yt": "",
+      "cover": [],
+      "gallery": [],
+      "photos": [
+        {
+          "src": "img/ooc/20261220-yzz746/01.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261220-yzz746/02.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261220-yzz746/03.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261220-yzz746/04.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261220-yzz746/05.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261220-yzz746/06.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261220-yzz746/07.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261220-yzz746/08.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261220-yzz746/09.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261220-yzz746/10.webp",
+          "cap": ""
+        },
+        {
+          "src": "img/ooc/20261220-yzz746/11.webp",
+          "cap": ""
+        }
+      ],
+      "layout": "scroll"
     }
   ],
   "routes": {
