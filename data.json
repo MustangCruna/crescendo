@@ -3768,6 +3768,14 @@
       "motto": "Vocanti respondeo.",
       "style": "classic",
       "crew": []
+    },
+    "진주가 웃음이 되는 시간": {
+      "guide": "인어 희영",
+      "kicker": "Lacrimae laetitiae.",
+      "destination": "그녀의 진주가 전부 행복으로 맺히는 날",
+      "motto": "슬퍼서 흘리던 진주를, 이제는 웃다가 흘린다",
+      "style": "",
+      "crew": []
     }
   }
 }
