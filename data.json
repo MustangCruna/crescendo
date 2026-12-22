@@ -3700,7 +3700,7 @@
     {
       "id": "d6f9f2fb-a92d-49e8-acee-1f8d57e5d5ee",
       "title": "내 남자가 다른 사람과 누구게 장난을 쳤다 OOC",
-      "route": "희생양이 아닌 이름으로",
+      "route": "",
       "voyage": "가벼운 염장기록_아포칼립스희영이",
       "turns": [
         {
@@ -3880,8 +3880,8 @@
       "guide": "희영(성녀)",
       "kicker": "남의 상처를 대신 끌어안던 성녀, 이제는 한 사람의 이름을 부르며 산다",
       "destination": "아무도 그녀를 희생양이라 부르지 않는 곳, 그녀의 이름을 부르는 단 한 사람의 곁",
-      "motto": "Non victima, sed uxor.",
-      "style": "",
+      "motto": "Non victima, sed uxor",
+      "style": "letter",
       "crew": []
     }
   }
