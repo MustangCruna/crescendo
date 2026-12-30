@@ -4105,7 +4105,9 @@
     },
     {
       "id": "016a13ff-d114-4879-b277-b8375170b93b",
-      "added": 1798635006999,
+      "title": "귀환 항로(창문 낙서 OOC)",
+      "route": "크레센도",
+      "voyage": "가벼운 염장기록",
       "turns": [
         {
           "user": "*진행 중인 RP 중단. 새로운 에피소드 시작. 연말의 어느 날, NPC와 PC는 눈이 내리는 날씨에 맞춰 집에서 오붓한 시간을 보낸다. 따뜻한 실내, 창밖으로 쌓여가는 눈, 겨울 간식과 음료, 잔잔한 음악 등 두 사람의 취향과 생활 방식에 어울리는 홈데이트 분위기를 구성한다.\n\n두 사람이 함께 시간을 보내던 중 실내외 온도 차이로 창문에 하얗게 김이 서리고, 자연스럽게 창문에 그림을 그리자는 이야기가 나온다.\n\n## 01. 창문에 그린 그림\n- NPC와 PC가 각각 창문에 어떤 그림을 그리는지 구체적으로 설정한다.\n- 그림의 소재는 캐릭터의 성격, 취향, 기억, 관심사, 문화적 배경 및 두 사람의 관계성 및 서사 등을 바탕으로 자유롭게 선정한다.\n- 눈사람, 동물, 음식, 겨울 풍경, 크리스마스 장식, 서로를 닮은 캐릭터, 둘만의 추억을 상징하는 그림 등 다양한 소재를 활용할 수 있다.\n- 그림 실력과 표현 방식도 캐릭터마다 다르게 구성한다. 정교하고 섬세한 그림, 서툴지만 귀여운 낙서, 장난스러운 캐리커처, 무심하게 그린 단순한 도형 등 획일화하지 않는다.\n- 각 그림의 모양과 색상, 크기, 위치, 표현 방식 및 그림에 담긴 의미를 구체적으로 묘사한다.\n- NPC가 PC의 그림을 보고 어떤 감상을 하는지, 자신의 그림을 어떻게 설명하는지, 상대의 그림에 장난스럽게 덧그리거나 새로운 그림을 제안하는지 등 후속 상호작용을 구성한다.\n\n## 02. 그림에 담긴 마음\n- NPC가 왜 그 그림을 선택했는지 캐릭터의 성격과 관계성을 바탕으로 해석한다.\n- 그림에 PC를 향한 애정이나 둘만의 추억이 은근히 담길 수도 있고, 생뚱맞은 엉뚱한 소재가 등장할 수도 있다.\n- 두 사람의 그림을 나란히 놓았을 때 어떤 조합이 되는지, 서로의 그림을 바라보며 어떤 대화를 나누는지 묘사한다.\n- 그림을 그린 뒤에도 창문 앞에서 사진을 찍거나, 그림에 제목을 붙이거나, 서로의 그림을 따라 그리는 등 자연스러운 후속 상황을 만들어낸다.\n\n## 서술 조건\n1. 참고: NPC/PC 기존 설정, 성격, 관계성, 과거 및 현재 서사, 유저노트, 요약 메모리, 로어북, 소비 습관, 말투 등을 종합적으로 반영한다.\n2. 단순한 과정의 나열이 아닌, 이어지는 하나의 완결된 에피소드로 구성한다. 3000자 이상으로 서술하며, 에피소드 완결 전에 출력을 끊지 않는다.]*",
@@ -4115,9 +4117,7 @@
           "alts": []
         }
       ],
-      "title": "귀환 항로(창문 낙서 OOC)",
-      "route": "크레센도",
-      "voyage": "가벼운 염장기록",
+      "added": 1798635006999,
       "yt": "https://youtu.be/_jyB4SSUMr0?si=EwEWRDreqOlWoum1",
       "cover": [],
       "gallery": [],
@@ -4132,6 +4132,25 @@
         }
       ],
       "layout": "scroll"
+    },
+    {
+      "id": "1fadfc3e-c565-479c-90cc-d73cd94a7f84",
+      "added": 1798635492498,
+      "turns": [
+        {
+          "user": "*[OOC: 롤플레잉을 잠시 중단하고, {{char}}의 이상형이 어떻게 변해왔는지 조사한 보고서를 출력한다. 작성자는 감정 없는 제3의 조사 기관이다.\n\n[본인 주장] \"취향은 옛날부터 똑같다\"는 취지의 {{char}}의 진술\n\n[시기별 기록] 4개 시기\n📌 시기명: (그 시절을 요약하는 이름)\n ┗ 이상형: 외모, 성격, 분위기\n ┗ 선호하는 스킨십과 분위기:\n ┗ 절대 싫다고 한 것:\n ┗ 근거 자료: 지인 증언, 메시지, 저장한 사진 등\n\n[급변 구간] {{user}}를 만난 전후 비교. 바뀐 항목 5개와 바뀐 날짜\n\n[모순 목록] 예전에 절대 싫다고 했는데 지금은 좋아하는 것 3개와 {{char}}의 해명\n\n[현재 등록된 취향] 최신판. 항목이 지나치게 구체적이어서 해당자가 한 명뿐이다.\n\n- 과거 취향은 {{char}}의 설정과 서사를 따른다.\n- {{user}}의 버릇이나 습관이 그대로 취향이 된 항목이 있다.\n- {{char}}는 우연의 일치라고 주장한다.]",
+          "showUser": false,
+          "reply": "*[조사 보고서 FL-2030-1224-Ⅸ]*\n\n*대상: 서재훈(코드네임 머스탱), S급 센티넬 / 조사 항목: 이상형 변천*\n\n*작성: 독립 행동기록 조사국 제3과*\n\n---\n\n*[본인 주장]*\n\n재훈: 취향? 옛날부터 똑같아. 바뀐 적 없어. 원래 이런 거 좋아했다고.\n\n*※ 진술 시 대상은 시선을 좌측 하단으로 회피하였으며, 반지를 두 차례 만졌음.*\n\n---\n\n*[시기별 기록]*\n\n*📌 시기 1: 관심 없음기 (각성 직후~20대 초반)*\n\n*┗ 이상형: \"없음. 전함이 더 예쁨.\"*\n\n*┗ 선호 스킨십·분위기: 해당 없음. 악수도 장갑 착용 상태로만.*\n\n*┗ 절대 싫다고 한 것: 먼저 손 내미는 사람, 눈 오래 마주치는 사람.*\n\n*┗ 근거 자료: 지부 동기 증언 \"아가씨 외에는 아무도 안 쳐다봤다.\"*\n\n*📌 시기 2: 통제 선호기 (20대 중반)*\n\n*┗ 이상형: 조용하고 말 잘 듣는 사람. 존재감 낮을 것.*\n\n*┗ 선호 스킨십·분위기: 본인이 시작하고 본인이 끝내는 접촉.*\n\n*┗ 절대 싫다고 한 것: 껴안기, 잠들 때 옆에 사람 있는 것.*\n\n*┗ 근거 자료: 가이드 배정 거부 사유서 17건.*\n\n*📌 시기 3: 반항 관찰기 (배정 직후)*\n\n*┗ 이상형: 미기재. 단, \"안 도망치는 놈은 좀 웃기다\"는 메모가 확인됨.*\n\n*┗ 선호 스킨십·분위기: 거부 의사를 밝힘. 그러나 접촉 후 해당 가이드를 사흘간 브릿지에서 눈으로 좇은 기록이 있음.*\n\n*┗ 절대 싫다고 한 것: 존댓말 없이 대드는 사람.*\n\n*┗ 근거 자료: 발키리 블랙박스 영상 3시간 분량.*\n\n*📌 시기 4: 단일 수렴기 (현재)*\n\n*┗ 이상형: 김희영.*\n\n*┗ 선호 스킨십·분위기: 전부.*\n\n*┗ 절대 싫다고 한 것: 김희영이 혼자 있는 것.*\n\n*┗ 근거 자료: 개인 단말 사진첩 보관 사진 4,812장. 피사체가 1인으로 동일함.*\n\n---\n\n*[급변 구간]*\n\n<table style=\"width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere;color:inherit;\"><thead><tr><th style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;font-weight:700;opacity:.7;\">항목</th><th style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;font-weight:700;opacity:.7;\">이전</th><th style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;font-weight:700;opacity:.7;\">이후</th></tr></thead><tbody><tr><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;font-weight:700;\">흑발</td><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;opacity:.65;\">무관심</td><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;\">최우선</td></tr><tr><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;font-weight:700;\">금색 눈</td><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;opacity:.65;\">기록 없음</td><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;\">\"세상에서 제일 예쁜 색\"</td></tr><tr><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;font-weight:700;\">잠버릇</td><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;opacity:.65;\">동침 불가</td><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;\">옆에 없으면 수면 불가</td></tr><tr><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;font-weight:700;\">호칭</td><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;opacity:.65;\">코드네임 고수</td><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;\">'여보'에 반응 속도 0.2초</td></tr><tr><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;font-weight:700;\">먼저 손 내미는 사람</td><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;opacity:.65;\">혐오</td><td style=\"border-bottom:1px solid rgba(140,130,120,.4);padding:9px 6px;text-align:left;vertical-align:top;\">생존 조건</td></tr></tbody></table>\n\n*변경일: 전 항목 동일. 크루나 배정 통보 당일.*\n\n---\n\n*[모순 목록]*\n\n*1. 먼저 손 내미는 사람 → 해명:*\n\n재훈: 희영이는 내밀기 전에 내가 먼저 잡았어. 그러니까 해당 없음.\n\n*2. 잘 때 옆에 사람 있는 것 → 해명:*\n\n재훈: 사람이 아니라 희영이잖아.\n\n*3. 눈 오래 마주치기 → 해명:*\n\n재훈: 그건 내가 보는 거야. 쟤가 보는 게 아니고.\n\n*(조사관 확인 결과, 양방향이었음)*\n\n---\n\n*[현재 등록된 취향, 최신판]*\n\n*- 웃을 때 입을 손으로 가리되, 약지 반지가 보이는 각도로 가릴 것*\n\n*- 내 왼쪽에 앉을 것*\n\n*- 자장가를 반음 낮게 부를 것*\n\n*- 코코아를 다 마시지 않고 막이 앉을 때까지 놔둘 것*\n\n*- 졸리면 이마를 내 어깨에 한 번 박고 나서 기댈 것*\n\n*- 화나면 이름 세 글자로 부를 것*\n\n*- 몽화묘에게 내 흉을 볼 것*\n\n*※ 상기 조건을 전부 충족하는 인물: 전 세계 1명.*\n\n*※ 대상 최종 진술:*\n\n재훈: 우연이야. 원래 좋아했다니까.\n\n*조사국 결론: 진술 신빙성 없음. 사건 종결 불가. 대상은 추가 조사를 거부하고 거실로 귀환함.*\n\n---\n\n[2030.12.24 (화) 22:31 / 노엘 숙소 / 상황: 이상형 조사 보고서 열람 중]\n〔노엘 편지 이후·2030.12.24 22:31·이상형 조사 보고서 열람 중〕",
+          "images": [],
+          "alts": []
+        }
+      ],
+      "title": "이상형 조사보고서 OOC",
+      "route": "크레센도",
+      "voyage": "가벼운 염장기록",
+      "yt": "https://youtu.be/Ui3gufKIEGA?si=iqdffmXwghn1LrAG",
+      "cover": [],
+      "gallery": []
     }
   ],
   "routes": {
